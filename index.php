@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+use Kirby\Cms\App as Kirby;
+use Orimora\Kirby\OrimoraClient;
+use Orimora\Kirby\Panel\Api;
+use Orimora\Kirby\SyncRunner;
+
+// PSR-4 autoloading without Composer, so the plugin works when dropped into
+// site/plugins/ directly. (Composer is only needed for the dev/test toolchain.)
+load([
+	'Orimora\\Kirby\\OrimoraClient'      => __DIR__ . '/src/OrimoraClient.php',
+	'Orimora\\Kirby\\OrimoraException'   => __DIR__ . '/src/OrimoraException.php',
+	'Orimora\\Kirby\\Mapping'            => __DIR__ . '/src/Mapping.php',
+	'Orimora\\Kirby\\MappingStore'       => __DIR__ . '/src/MappingStore.php',
+	'Orimora\\Kirby\\PageUpserter'       => __DIR__ . '/src/PageUpserter.php',
+	'Orimora\\Kirby\\SyncReport'         => __DIR__ . '/src/SyncReport.php',
+	'Orimora\\Kirby\\SyncRunner'         => __DIR__ . '/src/SyncRunner.php',
+	'Orimora\\Kirby\\Panel\\Api'         => __DIR__ . '/src/Panel/Api.php',
+], __DIR__);
+
+Kirby::plugin('orimora/sync', [
+	// ── Connection lives in config, never in Panel-editable content ──────────
+	// The folder-share token is a secret; keep it out of content files (and out
+	// of backups/git). Set both in site/config/config.php (or via env there):
+	//   'orimora.sync.url'   => 'https://wiki.example.com',
+	//   'orimora.sync.token' => 'kb_…',
+	//   'orimora.sync.routeKey' => '<random>',  // enables the cron route
+	'options' => [
+		'url'      => '',
+		'token'    => '',
+		'routeKey' => '',
+	],
+
+	// ── Panel: status, mapping editor, "Sync now" ────────────────────────────
+	'areas' => [
+		'orimora' => fn () => [
+			'label' => 'Orimora',
+			'icon'  => 'download',
+			'menu'  => true,
+			'link'  => 'orimora',
+			'views' => [
+				[
+					'pattern' => 'orimora',
+					'action'  => fn () => [
+						'component' => 'orimora-sync-view',
+						'title'     => 'Orimora Sync',
+						'props'     => Api::initialProps(),
+					],
+				],
+			],
+		],
+	],
+
+	// ── Panel-facing API (auth-guarded by Kirby; Panel user must be logged in) ─
+	'api' => [
+		'routes' => [
+			[
+				'pattern' => 'orimora/collections',
+				'method'  => 'GET',
+				'action'  => fn () => Api::collections(),
+			],
+			[
+				'pattern' => 'orimora/mapping',
+				'method'  => 'GET',
+				'action'  => fn () => Api::getMapping(),
+			],
+			[
+				'pattern' => 'orimora/mapping',
+				'method'  => 'POST',
+				'action'  => fn () => Api::saveMapping(kirby()->request()->body()->toArray()),
+			],
+			[
+				'pattern' => 'orimora/sync',
+				'method'  => 'POST',
+				'action'  => fn () => Api::sync(),
+			],
+		],
+	],
+
+	// ── Cron / webhook trigger: a secret-gated frontend route ────────────────
+	// Enabled only when `orimora.sync.routeKey` is set. Call from cron:
+	//   curl -fsS "https://your-site/orimora/sync?key=<routeKey>"
+	'routes' => [
+		[
+			'pattern' => 'orimora/sync',
+			'method'  => 'GET|POST',
+			'action'  => function () {
+				$expected = (string) kirby()->option('orimora.sync.routeKey', '');
+				$given    = (string) (get('key') ?? '');
+
+				if ($expected === '' || hash_equals($expected, $given) === false) {
+					return \Kirby\Http\Response::json(['error' => 'Forbidden'], 403);
+				}
+
+				$report = (new SyncRunner())->run();
+				return \Kirby\Http\Response::json($report->toArray(), 200);
+			},
+		],
+	],
+
+	// ── Kirby CLI command (getkirby/cli): `kirby orimora:sync` ────────────────
+	'commands' => [
+		'orimora:sync' => [
+			'description' => 'Pull published Orimora documents into Kirby pages',
+			'args'        => [],
+			'command'     => function ($cli): void {
+				$report = (new SyncRunner())->run();
+				$cli->success(sprintf(
+					'Orimora sync: %d created, %d updated, %d unchanged, %d failed.',
+					$report->created,
+					$report->updated,
+					$report->unchanged,
+					$report->failed
+				));
+				foreach ($report->errors as $err) {
+					$cli->error($err);
+				}
+			},
+		],
+	],
+]);

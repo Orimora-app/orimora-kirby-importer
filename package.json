@@ -1,0 +1,14 @@
+{
+	"name": "@orimora/kirby-sync-panel",
+	"description": "Panel UI for the Orimora → Kirby sync plugin (built with kirbyup).",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "kirbyup panel/index.js --watch",
+		"build": "kirbyup panel/index.js"
+	},
+	"devDependencies": {
+		"kirbyup": "^3.4.1"
+	},
+	"license": "MIT"
+}

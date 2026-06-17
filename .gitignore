@@ -1,0 +1,11 @@
+# Part of the Orimora monorepo only — do not run `git init` here (no nested repo).
+# Will be extracted to its own repo when the monorepo is split into the org.
+/vendor/
+/node_modules/
+/composer.lock
+.phpunit.result.cache
+.phpunit.cache/
+.DS_Store
+
+# The built Panel asset (index.js / index.css) IS committed so the plugin works
+# when dropped into site/plugins/ without a build step — it is NOT ignored.

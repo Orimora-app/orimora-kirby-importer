@@ -1,0 +1,33 @@
+{
+	"name": "orimora/kirby-sync",
+	"description": "Import published Orimora documents into Kirby pages by browsing a folder share and pulling them (Pull-API).",
+	"type": "kirby-plugin",
+	"license": "MIT",
+	"require": {
+		"php": ">=8.2",
+		"getkirby/composer-installer": "^1.2"
+	},
+	"require-dev": {
+		"phpunit/phpunit": "^10.5"
+	},
+	"autoload": {
+		"psr-4": {
+			"Orimora\\Kirby\\": "src/"
+		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Orimora\\Kirby\\Tests\\": "tests/"
+		}
+	},
+	"scripts": {
+		"test": "phpunit"
+	},
+	"config": {
+		"optimize-autoloader": true,
+		"allow-plugins": {
+			"getkirby/composer-installer": true
+		}
+	},
+	"minimum-stability": "stable"
+}

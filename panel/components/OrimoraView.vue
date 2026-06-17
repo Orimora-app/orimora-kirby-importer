@@ -1,0 +1,226 @@
+<template>
+	<k-panel-inside class="k-orimora-view">
+		<k-header>
+			Orimora Sync
+			<template #buttons>
+				<k-button
+					icon="refresh"
+					variant="filled"
+					theme="positive"
+					:disabled="!configured || busy"
+					@click="runSync"
+				>
+					Sync now
+				</k-button>
+			</template>
+		</k-header>
+
+		<!-- Connection status (token lives in config.php, never shown here) -->
+		<k-box :theme="configured ? 'positive' : 'negative'" class="k-orimora-status">
+			<k-text v-if="configured">
+				Connected to <strong>{{ baseUrl }}</strong> via the folder-share token in
+				<code>config.php</code>.
+			</k-text>
+			<k-text v-else>
+				Not configured. Set <code>orimora.sync.url</code> and
+				<code>orimora.sync.token</code> in <code>site/config/config.php</code>.
+			</k-text>
+		</k-box>
+
+		<!-- Collections (helper: shows what the token can see) -->
+		<section class="k-orimora-section">
+			<k-headline>Shared collections</k-headline>
+			<k-button icon="search" size="sm" :disabled="!configured || busy" @click="loadCollections">
+				Load from Orimora
+			</k-button>
+			<k-table
+				v-if="collections.length"
+				:columns="{ name: { label: 'Name' }, slug: { label: 'Slug' }, id: { label: 'ID' } }"
+				:rows="collections"
+			/>
+		</section>
+
+		<!-- Mapping editor: collection → parent / template / status -->
+		<section class="k-orimora-section">
+			<k-headline>
+				Mapping
+				<template #buttons>
+					<k-button icon="add" size="sm" @click="addRule">Add rule</k-button>
+				</template>
+			</k-headline>
+
+			<table class="k-orimora-table">
+				<thead>
+					<tr>
+						<th>Orimora collection (slug or id)</th>
+						<th>Kirby parent page</th>
+						<th>Template</th>
+						<th>Status</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr v-for="(rule, i) in rules" :key="i">
+						<td><input v-model="rule.collection" placeholder="handbuch" /></td>
+						<td><input v-model="rule.parent" placeholder="docs" /></td>
+						<td><input v-model="rule.template" placeholder="default" /></td>
+						<td>
+							<select v-model="rule.status">
+								<option value="listed">listed</option>
+								<option value="unlisted">unlisted</option>
+								<option value="draft">draft</option>
+							</select>
+						</td>
+						<td>
+							<k-button icon="trash" theme="negative" size="xs" @click="removeRule(i)" />
+						</td>
+					</tr>
+					<tr v-if="!rules.length">
+						<td colspan="5"><k-text>No rules yet — add one, or set a fallback below.</k-text></td>
+					</tr>
+				</tbody>
+			</table>
+
+			<k-headline class="k-orimora-fallback-title">Fallback (uncategorised)</k-headline>
+			<table class="k-orimora-table">
+				<tbody>
+					<tr>
+						<td><input v-model="fallback.parent" placeholder="inbox (leave empty to skip)" /></td>
+						<td><input v-model="fallback.template" placeholder="default" /></td>
+						<td>
+							<select v-model="fallback.status">
+								<option value="listed">listed</option>
+								<option value="unlisted">unlisted</option>
+								<option value="draft">draft</option>
+							</select>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+
+			<k-button icon="check" variant="filled" theme="positive" :disabled="busy" @click="saveMapping">
+				Save mapping
+			</k-button>
+		</section>
+
+		<!-- Last sync report -->
+		<k-box v-if="report" :theme="report.failed ? 'negative' : 'positive'" class="k-orimora-report">
+			<k-text>
+				Created {{ report.created }} · updated {{ report.updated }} · unchanged
+				{{ report.unchanged }} · orphaned {{ report.orphaned }} · failed {{ report.failed }}.
+			</k-text>
+			<ul v-if="report.errors && report.errors.length">
+				<li v-for="(err, i) in report.errors" :key="i">{{ err }}</li>
+			</ul>
+		</k-box>
+	</k-panel-inside>
+</template>
+
+<script>
+export default {
+	props: {
+		configured: Boolean,
+		baseUrl: String,
+		mapping: { type: Object, default: () => ({ rules: [], fallback: null }) },
+	},
+	data() {
+		const m = this.mapping || {};
+		return {
+			busy: false,
+			collections: [],
+			report: null,
+			rules: Array.isArray(m.rules) ? JSON.parse(JSON.stringify(m.rules)) : [],
+			fallback: m.fallback
+				? JSON.parse(JSON.stringify(m.fallback))
+				: { parent: "", template: "default", status: "unlisted" },
+		};
+	},
+	methods: {
+		addRule() {
+			this.rules.push({ collection: "", parent: "", template: "default", status: "unlisted" });
+		},
+		removeRule(i) {
+			this.rules.splice(i, 1);
+		},
+		async loadCollections() {
+			this.busy = true;
+			try {
+				const res = await this.$api.get("orimora/collections");
+				if (res.ok) {
+					this.collections = res.collections;
+				} else {
+					this.$panel.notification.error(res.error || "Could not load collections.");
+				}
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
+		async saveMapping() {
+			this.busy = true;
+			try {
+				const fallback = this.fallback.parent ? this.fallback : null;
+				const res = await this.$api.post("orimora/mapping", { rules: this.rules, fallback });
+				this.rules = res.mapping.rules;
+				this.fallback = res.mapping.fallback || { parent: "", template: "default", status: "unlisted" };
+				this.$panel.notification.success("Mapping saved.");
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
+		async runSync() {
+			this.busy = true;
+			this.report = null;
+			try {
+				const res = await this.$api.post("orimora/sync");
+				this.report = res.report;
+				if (res.ok) {
+					this.$panel.notification.success("Sync complete.");
+				} else {
+					this.$panel.notification.error("Sync finished with errors — see the report.");
+				}
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
+	},
+};
+</script>
+
+<style>
+.k-orimora-status,
+.k-orimora-report {
+	margin-bottom: var(--spacing-6);
+}
+.k-orimora-section {
+	margin-bottom: var(--spacing-8);
+}
+.k-orimora-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: var(--spacing-3) 0;
+}
+.k-orimora-table th,
+.k-orimora-table td {
+	text-align: start;
+	padding: var(--spacing-1) var(--spacing-2);
+	border-bottom: 1px solid var(--color-border);
+}
+.k-orimora-table input,
+.k-orimora-table select {
+	width: 100%;
+	padding: var(--spacing-1) var(--spacing-2);
+	border: 1px solid var(--color-border);
+	border-radius: var(--rounded);
+	background: var(--color-white);
+	font: inherit;
+}
+.k-orimora-fallback-title {
+	margin-top: var(--spacing-6);
+}
+</style>

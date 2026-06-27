@@ -242,7 +242,7 @@ final class Api
 				$target = $mapping->resolve($byId[$id]);
 				if ($target === null) {
 					$report->error(sprintf(
-						'No mapping for "%s" — add a rule for its collection or set a fallback.',
+						'No mapping for "%s" — set a parent for its collection under Mapping.',
 						(string) ($byId[$id]['title'] ?? $id)
 					));
 					continue;

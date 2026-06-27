@@ -66,30 +66,25 @@
 			</k-box>
 		</section>
 
-		<!-- Mapping editor: collection → parent / template / status -->
+		<!-- Mapping: one row per shared collection → parent / template / status -->
 		<section class="k-orimora-section">
-			<k-headline>
-				Mapping
-				<template #buttons>
-					<k-button icon="refresh" size="sm" :disabled="!status.configured || busy" @click="loadBrowse">
-						Reload
-					</k-button>
-					<k-button icon="add" size="sm" :disabled="!collections.length" @click="addRule">Add rule</k-button>
-				</template>
-			</k-headline>
+			<div class="k-orimora-head">
+				<k-headline>Mapping</k-headline>
+				<k-button icon="refresh" size="sm" variant="filled" :disabled="!status.configured || busy" @click="loadBrowse">
+					Reload
+				</k-button>
+			</div>
 
 			<k-text class="k-orimora-help">
-				A rule routes a collection's documents to a Kirby parent page. Each rule needs a
-				collection <em>and</em> a parent — incomplete rules are not saved.
+				For each shared collection, pick the Kirby parent page its documents import under,
+				plus a template and status. Leave a collection's parent on <em>— skip —</em> to not
+				import it.
 			</k-text>
 
-			<k-box v-if="status.configured && !collections.length" theme="info" class="k-orimora-status">
-				<k-text>No collections loaded yet — hit <strong>Reload</strong>, or check the connection.</k-text>
-			</k-box>
 			<k-box v-if="!pages.length" theme="negative" class="k-orimora-status">
 				<k-text>
 					Your Kirby site has no pages to use as an import parent. Create at least one page
-					first, then reopen this view.
+					first, then hit <strong>Reload</strong>.
 				</k-text>
 			</k-box>
 
@@ -100,23 +95,14 @@
 						<th>Kirby parent page</th>
 						<th>Template</th>
 						<th>Status</th>
-						<th></th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="(rule, i) in rules" :key="i">
-						<td>
-							<select v-model="rule.collection">
-								<option value="">— collection —</option>
-								<option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}</option>
-								<option v-if="rule.collection && !collectionInList(rule.collection)" :value="rule.collection">
-									{{ rule.collection }} (stored)
-								</option>
-							</select>
-						</td>
+					<tr v-for="rule in rules" :key="rule.collection">
+						<td>{{ collectionName(rule.collection) }}</td>
 						<td>
 							<select v-model="rule.parent">
-								<option value="">— parent —</option>
+								<option value="">— skip —</option>
 								<option v-for="p in pages" :key="p.id" :value="p.id">{{ p.label }}</option>
 								<option v-if="rule.parent && !pageInList(rule.parent)" :value="rule.parent">
 									{{ rule.parent }} (missing)
@@ -138,63 +124,26 @@
 								<option value="draft">draft</option>
 							</select>
 						</td>
-						<td>
-							<k-button icon="trash" theme="negative" size="xs" @click="removeRule(i)" />
-						</td>
 					</tr>
 					<tr v-if="!rules.length">
-						<td colspan="5"><k-text>No rules yet — add one, or set a fallback below.</k-text></td>
+						<td colspan="4"><k-text>No shared collections — check the connection, then Reload.</k-text></td>
 					</tr>
 				</tbody>
 			</table>
 
-			<k-headline class="k-orimora-fallback-title">Fallback (uncategorised)</k-headline>
-			<table class="k-orimora-table">
-				<tbody>
-					<tr>
-						<td>
-							<select v-model="fallback.parent">
-								<option value="">— none (skip unmapped) —</option>
-								<option v-for="p in pages" :key="p.id" :value="p.id">{{ p.label }}</option>
-								<option v-if="fallback.parent && !pageInList(fallback.parent)" :value="fallback.parent">
-									{{ fallback.parent }} (missing)
-								</option>
-							</select>
-						</td>
-						<td>
-							<select v-model="fallback.template">
-								<option v-for="t in templates" :key="t" :value="t">{{ t }}</option>
-								<option v-if="fallback.template && !templates.includes(fallback.template)" :value="fallback.template">
-									{{ fallback.template }}
-								</option>
-							</select>
-						</td>
-						<td>
-							<select v-model="fallback.status">
-								<option value="listed">listed</option>
-								<option value="unlisted">unlisted</option>
-								<option value="draft">draft</option>
-							</select>
-						</td>
-					</tr>
-				</tbody>
-			</table>
-
-			<k-button icon="check" variant="filled" theme="positive" :disabled="busy" @click="saveMapping">
+			<k-button icon="check" variant="filled" theme="positive" class="k-orimora-cta" :disabled="busy" @click="saveMapping">
 				Save mapping
 			</k-button>
 		</section>
 
 		<!-- Browse & import: curate which published documents become pages -->
 		<section class="k-orimora-section">
-			<k-headline>
-				Browse &amp; import
-				<template #buttons>
-					<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadBrowse">
-						{{ browseLoaded ? "Reload documents" : "Load documents" }}
-					</k-button>
-				</template>
-			</k-headline>
+			<div class="k-orimora-head">
+				<k-headline>Browse &amp; import</k-headline>
+				<k-button icon="search" size="sm" variant="filled" :disabled="!status.configured || busy" @click="loadBrowse">
+					{{ browseLoaded ? "Reload documents" : "Load documents" }}
+				</k-button>
+			</div>
 
 			<k-text class="k-orimora-help">
 				Pick the published documents to import as pages. Re-importing replaces a page's
@@ -270,7 +219,7 @@ export default {
 		hasToken: Boolean,
 		urlFromConfig: Boolean,
 		tokenFromConfig: Boolean,
-		mapping: { type: Object, default: () => ({ rules: [], fallback: null }) },
+		mapping: { type: Object, default: () => ({ rules: [] }) },
 		pages: { type: Array, default: () => [] },
 		templates: { type: Array, default: () => ["default"] },
 	},
@@ -289,10 +238,9 @@ export default {
 				baseUrl: this.baseUrl || "",
 				hasToken: this.hasToken,
 			},
+			// One row per shared collection (reconciled once browse loads); seeded
+			// from any stored rules so existing targets survive a reload.
 			rules: Array.isArray(m.rules) ? JSON.parse(JSON.stringify(m.rules)) : [],
-			fallback: m.fallback
-				? JSON.parse(JSON.stringify(m.fallback))
-				: { parent: "", template: "default", status: "unlisted" },
 		};
 	},
 	computed: {
@@ -306,8 +254,16 @@ export default {
 			return this.browse.map((c) => ({ id: c.id, name: c.name || c.id }));
 		},
 	},
+	watch: {
+		// Whenever the shared collections change (browse loaded/reloaded), rebuild
+		// the mapping rows: one per collection, preserving any target the user has
+		// already set or that was stored.
+		collections() {
+			this.reconcileRules();
+		},
+	},
 	mounted() {
-		// Populate the browse list (which also feeds the mapping dropdown) on open,
+		// Populate the browse list (which also feeds the mapping rows) on open,
 		// quietly — don't block the UI or nag on a transient error.
 		if (this.status.configured) {
 			this.loadBrowse(true);
@@ -337,14 +293,18 @@ export default {
 				this.busy = false;
 			}
 		},
-		addRule() {
-			this.rules.push({ collection: "", parent: "", template: "default", status: "unlisted" });
+		reconcileRules() {
+			const byId = {};
+			this.rules.forEach((r) => {
+				byId[r.collection] = r;
+			});
+			this.rules = this.collections.map(
+				(c) => byId[c.id] || { collection: c.id, parent: "", template: "default", status: "unlisted" }
+			);
 		},
-		removeRule(i) {
-			this.rules.splice(i, 1);
-		},
-		collectionInList(id) {
-			return this.collections.some((c) => c.id === id);
+		collectionName(id) {
+			const c = this.collections.find((c) => c.id === id);
+			return c ? c.name : id;
 		},
 		pageInList(id) {
 			return this.pages.some((p) => p.id === id);
@@ -412,20 +372,11 @@ export default {
 			}
 		},
 		async saveMapping() {
-			// Validate locally so the user gets a precise reason — the server would
-			// otherwise just drop incomplete rules silently.
-			if (this.rules.some((r) => !r.collection || !r.parent)) {
-				this.$panel.notification.error(
-					"Each rule needs both a collection and a parent page. Complete the row, or remove it."
-				);
-				return;
-			}
 			this.busy = true;
 			try {
-				const fallback = this.fallback.parent ? this.fallback : null;
-				const res = await this.$api.post("orimora/mapping", { rules: this.rules, fallback });
-				this.rules = res.mapping.rules;
-				this.fallback = res.mapping.fallback || { parent: "", template: "default", status: "unlisted" };
+				// Only collections with a chosen parent are mapped; the rest are skipped.
+				const rules = this.rules.filter((r) => r.parent);
+				await this.$api.post("orimora/mapping", { rules });
 				this.$panel.notification.success("Mapping saved.");
 			} catch (e) {
 				this.$panel.notification.error(e.message);
@@ -491,8 +442,12 @@ export default {
 .k-orimora-cta {
 	margin-bottom: var(--spacing-6);
 }
-.k-orimora-fallback-title {
-	margin-top: var(--spacing-6);
+.k-orimora-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--spacing-3);
+	margin-bottom: var(--spacing-2);
 }
 .k-orimora-browse-collection {
 	margin-top: var(--spacing-6);

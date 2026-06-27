@@ -8,15 +8,14 @@ use Kirby\Data\Json;
 use Kirby\Filesystem\F;
 
 /**
- * Persists the Panel-editable mapping (Orimora collection → Kirby parent page +
- * template + status) as JSON under `site/orimora/`. Connection (URL + token) is
- * NOT stored here — it lives in config so the secret token never lands in a
- * content/storage file (which could end up in backups or git).
+ * Persists the Panel-editable mapping (one rule per Orimora collection → Kirby
+ * parent page + template + status) as JSON under `site/orimora/`. Connection
+ * (URL + token) is NOT stored here — it lives in config so the secret token never
+ * lands in a content/storage file (which could end up in backups or git).
  *
  * Stored shape:
  *   {
- *     "rules":    [ { "collection": "handbuch", "parent": "docs", "template": "article", "status": "listed" } ],
- *     "fallback": { "parent": "inbox", "template": "default", "status": "unlisted" } | null
+ *     "rules": [ { "collection": "handbuch", "parent": "docs", "template": "article", "status": "listed" } ]
  *   }
  */
 final class MappingStore
@@ -27,7 +26,7 @@ final class MappingStore
 	}
 
 	/**
-	 * @return array{rules:array<int,array<string,string>>,fallback:?array<string,string>}
+	 * @return array{rules:array<int,array<string,string>>}
 	 */
 	public function load(): array
 	{
@@ -38,7 +37,7 @@ final class MappingStore
 	}
 
 	/**
-	 * Persists rules + fallback (from the Panel).
+	 * Persists the rules (from the Panel).
 	 *
 	 * @param array<string,mixed> $input
 	 */
@@ -49,15 +48,15 @@ final class MappingStore
 
 	public function mapping(): Mapping
 	{
-		$data = $this->load();
-		return Mapping::fromArray($data['rules'], $data['fallback']);
+		return Mapping::fromArray($this->load()['rules']);
 	}
 
 	/**
-	 * Coerces arbitrary input into the stored shape. Pure (unit-tested).
+	 * Coerces arbitrary input into the stored shape. Pure (unit-tested). Rules
+	 * without a source collection + a target parent are dropped (meaningless).
 	 *
 	 * @param array<string,mixed> $data
-	 * @return array{rules:array<int,array<string,string>>,fallback:?array<string,string>}
+	 * @return array{rules:array<int,array<string,string>>}
 	 */
 	public static function normalize(array $data): array
 	{
@@ -79,17 +78,7 @@ final class MappingStore
 			];
 		}
 
-		$fallback = null;
-		$fb       = $data['fallback'] ?? null;
-		if (is_array($fb) && trim((string) ($fb['parent'] ?? '')) !== '') {
-			$fallback = [
-				'parent'   => trim((string) $fb['parent']),
-				'template' => trim((string) ($fb['template'] ?? 'default')) ?: 'default',
-				'status'   => self::status((string) ($fb['status'] ?? 'unlisted')),
-			];
-		}
-
-		return ['rules' => $rules, 'fallback' => $fallback];
+		return ['rules' => $rules];
 	}
 
 	private static function status(string $value): string

@@ -6,8 +6,9 @@ namespace Orimora\Kirby;
 
 /**
  * Resolves which Kirby parent page + template + status an Orimora document maps
- * to, from the operator's rules. A document is matched on its `collectionSlug`
- * first, then `collectionId`; if no rule matches, the fallback (if any) applies.
+ * to, from the operator's per-collection rules. A document is matched on its
+ * `collectionSlug` first, then `collectionId`; if no rule matches, the document
+ * is skipped (returns null) — there is no catch-all.
  *
  * Pure value object — fully unit-tested without a Kirby runtime.
  */
@@ -15,26 +16,23 @@ final class Mapping
 {
 	/**
 	 * @param array<int,array<string,string>> $rules
-	 * @param ?array<string,string>           $fallback
 	 */
 	public function __construct(
-		private readonly array $rules,
-		private readonly ?array $fallback
+		private readonly array $rules
 	) {
 	}
 
 	/**
 	 * @param array<int,array<string,string>> $rules
-	 * @param ?array<string,string>           $fallback
 	 */
-	public static function fromArray(array $rules, ?array $fallback): self
+	public static function fromArray(array $rules): self
 	{
-		return new self($rules, $fallback);
+		return new self($rules);
 	}
 
 	/**
-	 * Resolves a document to its target, or null when nothing matches and there
-	 * is no fallback (the document is then skipped).
+	 * Resolves a document to its target, or null when no rule matches (the
+	 * document is then skipped).
 	 *
 	 * @param array<string,mixed> $doc a Pull-API document row
 	 * @return ?array{parent:string,template:string,status:string}
@@ -53,14 +51,6 @@ final class Mapping
 					'status'   => $rule['status'] ?? 'unlisted',
 				];
 			}
-		}
-
-		if ($this->fallback !== null) {
-			return [
-				'parent'   => $this->fallback['parent'],
-				'template' => $this->fallback['template'] ?? 'default',
-				'status'   => $this->fallback['status'] ?? 'unlisted',
-			];
 		}
 
 		return null;

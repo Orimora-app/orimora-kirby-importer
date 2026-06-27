@@ -15,13 +15,10 @@ final class MappingTest extends TestCase
 {
 	private function mapping(): Mapping
 	{
-		return Mapping::fromArray(
-			[
-				['collection' => 'handbuch', 'parent' => 'docs', 'template' => 'article', 'status' => 'listed'],
-				['collection' => 'col-id-123', 'parent' => 'notes', 'template' => 'note', 'status' => 'unlisted'],
-			],
-			['parent' => 'inbox', 'template' => 'default', 'status' => 'unlisted']
-		);
+		return Mapping::fromArray([
+			['collection' => 'handbuch', 'parent' => 'docs', 'template' => 'article', 'status' => 'listed'],
+			['collection' => 'col-id-123', 'parent' => 'notes', 'template' => 'note', 'status' => 'unlisted'],
+		]);
 	}
 
 	public function testResolvesByCollectionSlug(): void
@@ -38,16 +35,14 @@ final class MappingTest extends TestCase
 		$this->assertSame('notes', $target['parent']);
 	}
 
-	public function testFallsBackWhenNoRuleMatches(): void
+	public function testReturnsNullWhenNoRuleMatches(): void
 	{
-		$target = $this->mapping()->resolve(['collectionSlug' => 'nope', 'collectionId' => 'nope']);
-		$this->assertSame('inbox', $target['parent']);
+		$this->assertNull($this->mapping()->resolve(['collectionSlug' => 'nope', 'collectionId' => 'nope']));
 	}
 
-	public function testReturnsNullWhenNoMatchAndNoFallback(): void
+	public function testReturnsNullWhenNoRules(): void
 	{
-		$mapping = Mapping::fromArray([], null);
-		$this->assertNull($mapping->resolve(['collectionSlug' => 'x']));
+		$this->assertNull(Mapping::fromArray([])->resolve(['collectionSlug' => 'x']));
 	}
 
 	public function testNormalizeDropsIncompleteRules(): void
@@ -64,7 +59,7 @@ final class MappingTest extends TestCase
 		$this->assertCount(1, $out['rules']);
 		$this->assertSame('default', $out['rules'][0]['template']);
 		$this->assertSame('unlisted', $out['rules'][0]['status']);
-		$this->assertNull($out['fallback']);
+		$this->assertArrayNotHasKey('fallback', $out);
 	}
 
 	public function testNormalizeCoercesUnknownStatusToUnlisted(): void
@@ -73,14 +68,5 @@ final class MappingTest extends TestCase
 			'rules' => [['collection' => 'a', 'parent' => 'docs', 'status' => 'bogus']],
 		]);
 		$this->assertSame('unlisted', $out['rules'][0]['status']);
-	}
-
-	public function testNormalizeKeepsFallbackOnlyWithParent(): void
-	{
-		$withParent = MappingStore::normalize(['fallback' => ['parent' => 'inbox']]);
-		$this->assertSame('inbox', $withParent['fallback']['parent']);
-
-		$withoutParent = MappingStore::normalize(['fallback' => ['template' => 'default']]);
-		$this->assertNull($withoutParent['fallback']);
 	}
 }

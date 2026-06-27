@@ -6,13 +6,14 @@ source of truth for **title + body**; you map each collection to a Kirby parent
 page + template, then curate which documents become pages. It builds on the
 Orimora Pull-API (see the docs site).
 
-> **Status:** v0.5.0. **Curation model** (browse → import selected — *not* a
+> **Status:** v0.6.0. **Curation model** (browse → import selected — *not* a
 > full mirror). Working core: read-only Pull-API client (folder-share token), a
-> **Panel area** (connection editor, mapping editor with collection/parent/template
-> **pickers**, **browse & import** with per-doc state badges, "Refresh imported"),
-> a **CLI command** and a **cron route** that refresh already-imported pages, and
-> **image sideload** (downloaded into the page + rewritten to Kirby `(image: …)`
-> tags). Nothing is auto-imported or auto-unlisted. The page tree is flat (nesting is v2).
+> **Panel area** (connection editor, a **per-collection mapping table** with
+> parent/template/status pickers, **browse & import** with per-doc state badges,
+> "Refresh imported"), a **CLI command** and a **cron route** that refresh
+> already-imported pages, and **image sideload** (downloaded into the page +
+> rewritten to Kirby `(image: …)` tags). Nothing is auto-imported or
+> auto-unlisted. The page tree is flat (nesting is v2).
 
 ```
 Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown (Bearer kb_…)──▶ Kirby pages
@@ -35,10 +36,11 @@ Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown 
       'orimora.sync.routeKey' => '…random…', // optional: enables the cron route
     ];
     ```
-3. Still in the Panel: map each collection to a Kirby **parent page + template +
-   status**, and **Save mapping**. (The target parent pages and templates must
-   already exist in your Kirby site.) The mapping decides *where* an imported
-   document lands.
+3. Still in the Panel, under **Mapping**: each shared collection gets a row —
+   choose its Kirby **parent page + template + status**, then **Save mapping**.
+   Leave a collection's parent on *— skip —* to not import it. (Parent pages and
+   templates must already exist in your Kirby site.) The mapping decides *where* an
+   imported document lands.
 4. Under **Browse & import**, load the documents, tick the ones you want, and
    **Import selected**. Each becomes a page under its mapped parent. A badge marks
    each doc as *new*, *imported*, or *newer version* (Orimora has a newer revision).

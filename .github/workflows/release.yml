@@ -1,0 +1,58 @@
+name: Release
+
+# Builds a clean drop-in zip (runtime files only) for site/plugins/. Unlike the
+# WordPress plugin there is NO Composer step — the Kirby plugin has no runtime
+# dependencies and ships its built Panel asset (index.js/index.css). Triggered by
+# pushing a version tag (e.g. v0.2.1); also runnable manually.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stage plugin (runtime files only)
+        run: |
+          mkdir -p build/orimora-sync
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='build' \
+            --exclude='tests' \
+            --exclude='panel' \
+            --exclude='node_modules' \
+            --exclude='vendor' \
+            --exclude='composer.json' \
+            --exclude='composer.lock' \
+            --exclude='package.json' \
+            --exclude='package-lock.json' \
+            --exclude='phpunit.xml.dist' \
+            --exclude='.phpunit.result.cache' \
+            --exclude='.phpunit.cache' \
+            --exclude='CLAUDE.md' \
+            --exclude='.gitignore' \
+            --exclude='.gitattributes' \
+            --exclude='.DS_Store' \
+            ./ build/orimora-sync/
+
+      - name: Build zip
+        run: cd build && zip -rq orimora-sync.zip orimora-sync
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orimora-sync
+          path: build/orimora-sync.zip
+
+      - name: Attach zip to the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/orimora-sync.zip

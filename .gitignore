@@ -2,6 +2,7 @@
 # (test toolchain) — the plugin needs no Composer at runtime.
 /vendor/
 /node_modules/
+/build/
 /composer.lock
 .phpunit.result.cache
 .phpunit.cache/

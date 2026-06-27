@@ -9,16 +9,18 @@ use Orimora\Kirby\SyncRunner;
 
 // PSR-4 autoloading without Composer, so the plugin works when dropped into
 // site/plugins/ directly. (Composer is only needed for the dev/test toolchain.)
+// Paths are relative to the base ($base, 2nd arg) — Kirby prepends it. Passing
+// absolute paths here AND a base double-prefixes them ("…/plugin//…/plugin/src").
 load([
-	'Orimora\\Kirby\\OrimoraClient'      => __DIR__ . '/src/OrimoraClient.php',
-	'Orimora\\Kirby\\OrimoraException'   => __DIR__ . '/src/OrimoraException.php',
-	'Orimora\\Kirby\\Mapping'            => __DIR__ . '/src/Mapping.php',
-	'Orimora\\Kirby\\MappingStore'       => __DIR__ . '/src/MappingStore.php',
-	'Orimora\\Kirby\\ImageImporter'      => __DIR__ . '/src/ImageImporter.php',
-	'Orimora\\Kirby\\PageUpserter'       => __DIR__ . '/src/PageUpserter.php',
-	'Orimora\\Kirby\\SyncReport'         => __DIR__ . '/src/SyncReport.php',
-	'Orimora\\Kirby\\SyncRunner'         => __DIR__ . '/src/SyncRunner.php',
-	'Orimora\\Kirby\\Panel\\Api'         => __DIR__ . '/src/Panel/Api.php',
+	'Orimora\\Kirby\\OrimoraClient'      => 'src/OrimoraClient.php',
+	'Orimora\\Kirby\\OrimoraException'   => 'src/OrimoraException.php',
+	'Orimora\\Kirby\\Mapping'            => 'src/Mapping.php',
+	'Orimora\\Kirby\\MappingStore'       => 'src/MappingStore.php',
+	'Orimora\\Kirby\\ImageImporter'      => 'src/ImageImporter.php',
+	'Orimora\\Kirby\\PageUpserter'       => 'src/PageUpserter.php',
+	'Orimora\\Kirby\\SyncReport'         => 'src/SyncReport.php',
+	'Orimora\\Kirby\\SyncRunner'         => 'src/SyncRunner.php',
+	'Orimora\\Kirby\\Panel\\Api'         => 'src/Panel/Api.php',
 ], __DIR__);
 
 Kirby::plugin('orimora/sync', [

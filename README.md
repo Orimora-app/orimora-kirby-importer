@@ -5,7 +5,7 @@ share and pulling** them over the read-only Pull-API. Orimora is the source of
 truth; the plugin maps each Orimora collection to a Kirby parent page + template
 and writes one page per published document. It builds on the Orimora Pull-API (see the docs site).
 
-> **Status:** v0.2.0. Pull / browse-import model. Working core: read-only
+> **Status:** v0.2.1. Pull / browse-import model. Working core: read-only
 > Pull-API client (folder-share token), a **Panel area** (status, mapping editor,
 > "Sync now"), full-pull sync with **orphan unlisting**, a **CLI command** and a
 > **cron route**, and **image sideload** (downloaded into the page + rewritten to
@@ -80,7 +80,7 @@ npm run build      # kirbyup → index.js
 
 ## Source of truth (vs. the WordPress plugin)
 
-Unlike the [WordPress plugin](../wordpress/) (which gives the CMS field-ownership
+Unlike the WordPress plugin (`Orimora-app/orimora-wordpress-importer`, which gives the CMS field-ownership
 over slug/status/SEO), here **Orimora owns title + body** and a re-sync overwrites
 them. Operators should treat imported pages as read-only mirrors. State this to
 your editors.

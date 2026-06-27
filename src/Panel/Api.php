@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Orimora\Kirby\Panel;
 
+use Kirby\Exception\PermissionException;
 use Orimora\Kirby\MappingStore;
 use Orimora\Kirby\OrimoraClient;
 use Orimora\Kirby\OrimoraException;
@@ -13,11 +14,21 @@ use Orimora\Kirby\SyncRunner;
  * Backend handlers for the Orimora Panel area + its API routes. Everything here
  * runs inside an authenticated Panel request (Kirby guards the `api` routes).
  *
- * The connection token is NEVER returned to the Panel — only whether a
- * connection is configured and the (non-secret) base URL.
+ * State-changing actions (save mapping, run sync) additionally require an admin:
+ * a sync runs as the `kirby` user (full write), so it must not be triggerable by
+ * a lower-privileged Panel user. The connection token is NEVER returned to the
+ * Panel — only whether a connection is configured and the (non-secret) base URL.
  */
 final class Api
 {
+	/** Guards the state-changing actions to admins. */
+	private static function requireAdmin(): void
+	{
+		if (kirby()->user()?->isAdmin() !== true) {
+			throw new PermissionException('Admin permission is required for this action.');
+		}
+	}
+
 	/**
 	 * Props for the initial server-rendered view.
 	 *
@@ -71,6 +82,8 @@ final class Api
 	 */
 	public static function saveMapping(array $input): array
 	{
+		self::requireAdmin();
+
 		$store = new MappingStore();
 		$store->save($input);
 
@@ -84,6 +97,8 @@ final class Api
 	 */
 	public static function sync(): array
 	{
+		self::requireAdmin();
+
 		$report = (new SyncRunner())->run();
 
 		return ['ok' => $report->failed === 0, 'report' => $report->toArray()];

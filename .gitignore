@@ -1,5 +1,5 @@
-# Part of the Orimora monorepo only — do not run `git init` here (no nested repo).
-# Will be extracted to its own repo when the monorepo is split into the org.
+# Standalone repo: Orimora-app/orimora-kirby-importer. vendor/ is dev-only
+# (test toolchain) — the plugin needs no Composer at runtime.
 /vendor/
 /node_modules/
 /composer.lock

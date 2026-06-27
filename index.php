@@ -14,6 +14,7 @@ load([
 	'Orimora\\Kirby\\OrimoraException'   => __DIR__ . '/src/OrimoraException.php',
 	'Orimora\\Kirby\\Mapping'            => __DIR__ . '/src/Mapping.php',
 	'Orimora\\Kirby\\MappingStore'       => __DIR__ . '/src/MappingStore.php',
+	'Orimora\\Kirby\\ImageImporter'      => __DIR__ . '/src/ImageImporter.php',
 	'Orimora\\Kirby\\PageUpserter'       => __DIR__ . '/src/PageUpserter.php',
 	'Orimora\\Kirby\\SyncReport'         => __DIR__ . '/src/SyncReport.php',
 	'Orimora\\Kirby\\SyncRunner'         => __DIR__ . '/src/SyncRunner.php',

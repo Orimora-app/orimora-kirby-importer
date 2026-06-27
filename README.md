@@ -5,11 +5,11 @@ share and pulling** them over the read-only Pull-API. Orimora is the source of
 truth; the plugin maps each Orimora collection to a Kirby parent page + template
 and writes one page per published document. It builds on the Orimora Pull-API (see the docs site).
 
-> **Status:** v0.1.0. Pull / browse-import model. Working core: read-only
+> **Status:** v0.2.0. Pull / browse-import model. Working core: read-only
 > Pull-API client (folder-share token), a **Panel area** (status, mapping editor,
 > "Sync now"), full-pull sync with **orphan unlisting**, a **CLI command** and a
-> **cron route**. Images stay as absolute URLs (sideload is v2); the page tree is
-> flat (nesting is v2).
+> **cron route**, and **image sideload** (downloaded into the page + rewritten to
+> Kirby `(image: …)` tags). The page tree is flat (nesting is v2).
 
 ```
 Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown (Bearer kb_…)──▶ Kirby pages
@@ -95,7 +95,6 @@ vendor/bin/phpunit       # pure unit tests: response parsing + mapping + normali
 ## Roadmap (v2)
 
 - **Tree hierarchy** — nest pages once the Pull-API exposes `parentDocumentId`.
-- **Images** — download to the page folder + rewrite to Kirby `(image: …)` tags.
 - **Incremental** — `updatedSince` cursor (today every sync is a full pull, which
   keeps orphan detection correct).
 - **Panel-editable connection** — optional, with a clear "secret leaves config" warning.

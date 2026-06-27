@@ -22,6 +22,13 @@ use Throwable;
  */
 final class PageUpserter
 {
+	private ImageImporter $images;
+
+	public function __construct(?ImageImporter $images = null)
+	{
+		$this->images = $images ?? ImageImporter::fromConfig();
+	}
+
 	/**
 	 * @param array<string,mixed> $doc                       a Pull-API document row
 	 * @param array{parent:string,template:string,status:string} $target
@@ -79,6 +86,7 @@ final class PageUpserter
 		}
 
 		$page = $existing->update($content);
+		$page = $this->withImages($page, $content['text']);
 		$this->applyStatus($page, $target['status']);
 		$report->updated++;
 
@@ -106,8 +114,23 @@ final class PageUpserter
 			'draft'    => true,
 		]);
 
+		$page = $this->withImages($page, $content['text']);
 		$this->applyStatus($page, $target['status']);
 		$report->created++;
+
+		return $page;
+	}
+
+	/**
+	 * Sideloads the body's Orimora images into the page and rewrites them to
+	 * Kirby `(image: …)` tags; persists only if the body actually changed.
+	 */
+	private function withImages(Page $page, string $markdown): Page
+	{
+		$rewritten = $this->images->importForPage($page, $markdown);
+		if ($rewritten !== $markdown) {
+			$page = $page->update(['text' => $rewritten]);
+		}
 
 		return $page;
 	}

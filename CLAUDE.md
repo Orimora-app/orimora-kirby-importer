@@ -1,8 +1,10 @@
 # Kirby Adapter-Plugin (`orimora/kirby-sync`)
 
-> Eigenständiges **PHP/Kirby**-Plugin im Monorepo (wie `wordpress/`, `obsidian/`).
-> **Kein** `git init` hier — wird bei der Org-Aufteilung in ein eigenes Repo
-> extrahiert. **Quelle/Vertrag:** die öffentliche Orimora-Lese-API
+> Eigenständiges **PHP/Kirby**-Plugin in **eigenem Repo**
+> (`Orimora-app/orimora-kirby-importer`, Branch-Flow `dev` → `main`). Orimora ist
+> **kein** Monorepo — jedes Teilprojekt (App+Docs, Homepage, WordPress-/Kirby-Importer,
+> n8n-Node, Obsidian-Plugin) ist ein separates Repo unter der Org `Orimora-app`.
+> **Quelle/Vertrag:** die öffentliche Orimora-Lese-API
 > `GET /api/v1/collections` und `GET /api/v1/documents?collectionId=…&format=markdown`.
 > Bei Vertrags-Fragen dort nachsehen, nicht raten.
 >
@@ -68,6 +70,8 @@ eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
   `decodeBody`/`extractData` sind Kirby-frei getestet.
 - `src/Mapping.php` / `MappingStore.php` — Auflösung Collection→Ziel bzw.
   JSON-Persistenz (`site/orimora/mapping.json`); `normalize()` pure + getestet.
+- `src/ImageImporter.php` — Bild-Sideload (download → Page-File → `(image: …)`-Rewrite);
+  pure Helfer (`localImageSrcs`/`kirbyImageTag`/`filenameFor`) Kirby-frei getestet.
 - `src/PageUpserter.php` — Page anlegen/aktualisieren (Kern; Kirby-Runtime).
 - `src/SyncRunner.php` — Orchestrierung + Orphan-Sweep.
 - `src/Panel/Api.php` — Backend-Handler für Area + API-Routen.
@@ -82,6 +86,12 @@ sicherheits-/parsing-kritische Logik bekommt ebenfalls einen Test.
 
 ## v1-Grenzen (bewusst)
 
-Flacher Baum (keine Hierarchie) · Bilder bleiben absolute URLs (Sideload v2) ·
-eine Pull-Quelle · Full-Pull statt inkrementell · Verbindung config-only
-(Panel-editierbar erst, wenn die Secret-Frage sauber gelöst ist).
+Flacher Baum (keine Hierarchie) · eine Pull-Quelle · Full-Pull statt inkrementell ·
+Verbindung config-only (Panel-editierbar erst, wenn die Secret-Frage sauber gelöst ist).
+
+**Bild-Sideload (umgesetzt):** `ImageImporter` lädt die relativen
+`/uploads/attachments/…`-Bilder eines Docs mit dem Folder-Share-Token vom Orimora-Host,
+legt sie als Page-File ab und schreibt den Body auf Kirby-`(image: …)`-Tags um (idempotent
+über das `orimorasrc`-File-Meta; SVG ausgeschlossen). Setzt den App-seitigen Attachment-
+Token-Zugriff voraus. Mermaid: ```mermaid-Fences bleiben als Code-Block im Body — ein
+Diagramm-Rendering ist Sache der Site-Templates (ein Plugin kann das Frontend nicht erzwingen).

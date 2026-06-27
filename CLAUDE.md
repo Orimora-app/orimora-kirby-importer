@@ -36,6 +36,13 @@ Doc lässt seine Page unverändert (kein Entlisten — der Operator entscheidet)
 - **Keine externen PHP-Deps** — Kirby liefert `Remote` (HTTP), die Page-API und
   Kirbytext (Markdown-Rendering). Composer nur für die Dev-/Test-Toolchain.
 - Panel-UI via `kirbyup` (`panel/` → gebautes `index.js` im Plugin-Root, **committet**).
+- **i18n ist Grundstandard** (DE + EN als Baseline, Fallback EN). Keine hardcoded
+  User-Strings. Kataloge in `translations/{en,de}.php` (flache Keys `orimora.sync.*`),
+  registriert via `translations`-Extension. Panel-Vue: `$t('key')`; PHP: `t('key',
+  'EN-Fallback')` (mit `sprintf` für Platzhalter). Sprache folgt dem Panel-User.
+  AUSNAHME: rein getestete, Kirby-freie Parser (z. B. `OrimoraClient::decodeBody`)
+  bleiben literal — `t()` gibt es im Unit-Test ohne Kirby-Runtime nicht. Neue
+  User-Strings IMMER in beide Kataloge (Key-Parität).
 
 ## Sicherheit (die Vertrauensgrenze)
 

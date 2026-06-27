@@ -92,7 +92,7 @@ final class OrimoraClient
 	private function get(string $path, array $query = []): array
 	{
 		if (!$this->isConfigured()) {
-			throw new OrimoraException('Orimora connection is not configured.');
+			throw new OrimoraException(t('orimora.sync.error.notConfigured', 'Orimora connection is not configured.'));
 		}
 
 		$url = $this->baseUrl . $path;
@@ -110,10 +110,10 @@ final class OrimoraClient
 
 		$status = $res->code();
 		if ($status === 401 || $status === 403) {
-			throw new OrimoraException('Orimora rejected the token (check the folder-share token).');
+			throw new OrimoraException(t('orimora.sync.error.tokenRejected', 'Orimora rejected the token (check the folder-share token).'));
 		}
 		if ($status === null || $status < 200 || $status >= 300) {
-			throw new OrimoraException(sprintf('Orimora request failed (HTTP %s).', $status ?? '—'));
+			throw new OrimoraException(sprintf(t('orimora.sync.error.requestFailed', 'Orimora request failed (HTTP %s).'), $status ?? '—'));
 		}
 
 		return self::decodeBody((string) $res->content());

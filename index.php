@@ -53,6 +53,12 @@ Kirby::plugin('orimora/sync', [
 		'orimora-mermaid' => __DIR__ . '/snippets/orimora-mermaid.php',
 	],
 
+	// ── i18n: English baseline + German; resolves to the Panel user's language ─
+	'translations' => [
+		'en' => require __DIR__ . '/translations/en.php',
+		'de' => require __DIR__ . '/translations/de.php',
+	],
+
 	// ── Panel: connection, mapping, browse & import, refresh ──────────────────
 	'areas' => [
 		'orimora' => fn () => [
@@ -139,7 +145,7 @@ Kirby::plugin('orimora/sync', [
 			'command'     => function ($cli): void {
 				$report = (new SyncRunner())->run();
 				$cli->success(sprintf(
-					'Orimora refresh: %d updated, %d unchanged, %d failed.',
+					t('orimora.sync.cli.result', 'Orimora refresh: %d updated, %d unchanged, %d failed.'),
 					$report->updated,
 					$report->unchanged,
 					$report->failed

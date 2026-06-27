@@ -29,7 +29,7 @@ final class Api
 	private static function requireAdmin(): void
 	{
 		if (kirby()->user()?->isAdmin() !== true) {
-			throw new PermissionException('Admin permission is required for this action.');
+			throw new PermissionException(t('orimora.sync.error.adminRequired', 'Admin permission is required for this action.'));
 		}
 	}
 
@@ -212,7 +212,7 @@ final class Api
 
 		$report = new SyncReport();
 		if ($collectionId === '' || $ids === []) {
-			$report->error('Nothing selected to import.');
+			$report->error(t('orimora.sync.error.nothingSelected', 'Nothing selected to import.'));
 			return ['ok' => false, 'report' => $report->toArray()];
 		}
 
@@ -236,13 +236,13 @@ final class Api
 			$upserter = new PageUpserter();
 			foreach ($ids as $id) {
 				if (!isset($byId[$id])) {
-					$report->error(sprintf('Document "%s" is not in the shared folder.', $id));
+					$report->error(sprintf(t('orimora.sync.error.notInFolder', 'Document "%s" is not in the shared folder.'), $id));
 					continue;
 				}
 				$target = $mapping->resolve($byId[$id]);
 				if ($target === null) {
 					$report->error(sprintf(
-						'No mapping for "%s" — set a parent for its collection under Mapping.',
+						t('orimora.sync.error.noMapping', 'No mapping for "%s" — set a parent for its collection under Mapping.'),
 						(string) ($byId[$id]['title'] ?? $id)
 					));
 					continue;

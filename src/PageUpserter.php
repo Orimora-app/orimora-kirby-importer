@@ -51,13 +51,13 @@ final class PageUpserter
 		$slug  = trim((string) ($doc['slug'] ?? ''));
 
 		if ($id === '' || $title === '' || $slug === '') {
-			$report->error(sprintf('Skipped a document with missing id/title/slug (id "%s").', $id));
+			$report->error(sprintf(t('orimora.sync.error.missingFields', 'Skipped a document with missing id/title/slug (id "%s").'), $id));
 			return;
 		}
 
 		$parent = page($target['parent']);
 		if ($parent === null) {
-			$report->error(sprintf('Parent page "%s" not found for "%s".', $target['parent'], $title));
+			$report->error(sprintf(t('orimora.sync.error.parentNotFound', 'Parent page "%s" not found for "%s".'), $target['parent'], $title));
 			return;
 		}
 

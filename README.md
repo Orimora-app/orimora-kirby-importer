@@ -6,7 +6,7 @@ source of truth for **title + body**; you map each collection to a Kirby parent
 page + template, then curate which documents become pages. It builds on the
 Orimora Pull-API (see the docs site).
 
-> **Status:** v0.7.0. **Curation model** (browse → import selected — *not* a
+> **Status:** v0.8.0. **Curation model** (browse → import selected — *not* a
 > full mirror). Working core: read-only Pull-API client (folder-share token), a
 > **Panel area** (connection editor, a **per-collection mapping table** with
 > parent/template/status pickers, **browse & import** with per-doc state badges,
@@ -14,7 +14,8 @@ Orimora Pull-API (see the docs site).
 > already-imported pages, **image sideload** (downloaded into the page +
 > rewritten to Kirby `(image: …)` tags), and **optional mermaid rendering**
 > (markup hook + a self-hosted snippet). Nothing is auto-imported or
-> auto-unlisted. The page tree is flat (nesting is v2).
+> auto-unlisted. The Panel + messages are **multilingual** (English + German,
+> following the Panel user's language). The page tree is flat (nesting is v2).
 
 ```
 Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown (Bearer kb_…)──▶ Kirby pages
@@ -126,6 +127,14 @@ Unlike the WordPress plugin (`Orimora-app/orimora-wordpress-importer`, which giv
 over slug/status/SEO), here **Orimora owns title + body** and a re-sync overwrites
 them. Operators should treat imported pages as read-only mirrors. State this to
 your editors.
+
+## Translations
+
+The Panel UI and all messages are translated, with **English (baseline/fallback)
+and German** shipped. They follow the Panel user's language. Strings live in
+`translations/en.php` + `translations/de.php` (flat `orimora.sync.*` keys) and are
+registered via the plugin's `translations` extension — add a language by dropping
+in another file and registering it; keep the keys in parity with `en.php`.
 
 ## Test
 

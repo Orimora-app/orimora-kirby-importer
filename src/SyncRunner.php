@@ -31,7 +31,7 @@ final class SyncRunner
 		$client = OrimoraClient::fromConfig();
 
 		if ($client->isConfigured() === false) {
-			$report->error('Orimora connection is not configured (set orimora.sync.url and orimora.sync.token).');
+			$report->error(t('orimora.sync.error.notConfigured', 'Orimora connection is not configured (set orimora.sync.url and orimora.sync.token).'));
 			return $report;
 		}
 

@@ -10,32 +10,29 @@
 					:disabled="!status.configured || busy"
 					@click="runSync"
 				>
-					Refresh imported
+					{{ $t("orimora.sync.refresh") }}
 				</k-button>
 			</template>
 		</k-header>
 
 		<!-- Connection (editable here; config.php still wins, token write-only) -->
 		<section class="k-orimora-section">
-			<k-headline>Connection</k-headline>
+			<k-headline>{{ $t("orimora.sync.connection.title") }}</k-headline>
 
 			<k-box v-if="urlFromConfig || tokenFromConfig" theme="info" class="k-orimora-status">
-				<k-text>
-					Some values come from <code>config.php</code> (<code>orimora.sync.*</code>) and
-					take precedence over what you enter here.
-				</k-text>
+				<k-text>{{ $t("orimora.sync.connection.configNotice") }}</k-text>
 			</k-box>
 
 			<table class="k-orimora-table">
 				<tbody>
 					<tr>
-						<th>Orimora URL</th>
+						<th>{{ $t("orimora.sync.connection.url") }}</th>
 						<td>
 							<input v-model="url" type="url" placeholder="https://wiki.example.com" :disabled="urlFromConfig" />
 						</td>
 					</tr>
 					<tr>
-						<th>Folder-share token</th>
+						<th>{{ $t("orimora.sync.connection.token") }}</th>
 						<td>
 							<input v-model="token" type="password" autocomplete="off" :disabled="tokenFromConfig" :placeholder="tokenPlaceholder" />
 						</td>
@@ -43,11 +40,7 @@
 				</tbody>
 			</table>
 
-			<k-text class="k-orimora-help">
-				Stored on the server under <code>site/orimora/</code>. For a hardened setup, set
-				<code>orimora.sync.token</code> in <code>config.php</code> (and gitignore
-				<code>site/orimora/</code>).
-			</k-text>
+			<k-text class="k-orimora-help">{{ $t("orimora.sync.connection.help") }}</k-text>
 
 			<k-button
 				icon="check"
@@ -57,44 +50,37 @@
 				:disabled="busy || (urlFromConfig && tokenFromConfig)"
 				@click="saveConnection"
 			>
-				Save connection
+				{{ $t("orimora.sync.connection.save") }}
 			</k-button>
 
 			<k-box :theme="status.configured ? 'positive' : 'negative'" class="k-orimora-status">
-				<k-text v-if="status.configured">Connected to <strong>{{ status.baseUrl }}</strong>.</k-text>
-				<k-text v-else>Not connected yet — enter the URL + token above.</k-text>
+				<k-text v-if="status.configured">{{ $t("orimora.sync.connection.connected") }} <strong>{{ status.baseUrl }}</strong>.</k-text>
+				<k-text v-else>{{ $t("orimora.sync.connection.notConnected") }}</k-text>
 			</k-box>
 		</section>
 
 		<!-- Mapping: one row per shared collection → parent / template / status -->
 		<section class="k-orimora-section">
 			<div class="k-orimora-head">
-				<k-headline>Mapping</k-headline>
+				<k-headline>{{ $t("orimora.sync.mapping.title") }}</k-headline>
 				<k-button icon="refresh" size="sm" variant="filled" :disabled="!status.configured || busy" @click="loadBrowse">
-					Reload
+					{{ $t("orimora.sync.mapping.reload") }}
 				</k-button>
 			</div>
 
-			<k-text class="k-orimora-help">
-				For each shared collection, pick the Kirby parent page its documents import under,
-				plus a template and status. Leave a collection's parent on <em>— skip —</em> to not
-				import it.
-			</k-text>
+			<k-text class="k-orimora-help">{{ $t("orimora.sync.mapping.help") }}</k-text>
 
 			<k-box v-if="!pages.length" theme="negative" class="k-orimora-status">
-				<k-text>
-					Your Kirby site has no pages to use as an import parent. Create at least one page
-					first, then hit <strong>Reload</strong>.
-				</k-text>
+				<k-text>{{ $t("orimora.sync.mapping.noPages") }}</k-text>
 			</k-box>
 
 			<table class="k-orimora-table">
 				<thead>
 					<tr>
-						<th>Orimora collection</th>
-						<th>Kirby parent page</th>
-						<th>Template</th>
-						<th>Status</th>
+						<th>{{ $t("orimora.sync.mapping.colCollection") }}</th>
+						<th>{{ $t("orimora.sync.mapping.colParent") }}</th>
+						<th>{{ $t("orimora.sync.mapping.colTemplate") }}</th>
+						<th>{{ $t("orimora.sync.mapping.colStatus") }}</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -102,10 +88,10 @@
 						<td>{{ collectionName(rule.collection) }}</td>
 						<td>
 							<select v-model="rule.parent">
-								<option value="">— skip —</option>
+								<option value="">{{ $t("orimora.sync.mapping.skip") }}</option>
 								<option v-for="p in pages" :key="p.id" :value="p.id">{{ p.label }}</option>
 								<option v-if="rule.parent && !pageInList(rule.parent)" :value="rule.parent">
-									{{ rule.parent }} (missing)
+									{{ rule.parent }} {{ $t("orimora.sync.mapping.missing") }}
 								</option>
 							</select>
 						</td>
@@ -119,40 +105,36 @@
 						</td>
 						<td>
 							<select v-model="rule.status">
-								<option value="listed">listed</option>
-								<option value="unlisted">unlisted</option>
-								<option value="draft">draft</option>
+								<option value="listed">{{ $t("orimora.sync.status.listed") }}</option>
+								<option value="unlisted">{{ $t("orimora.sync.status.unlisted") }}</option>
+								<option value="draft">{{ $t("orimora.sync.status.draft") }}</option>
 							</select>
 						</td>
 					</tr>
 					<tr v-if="!rules.length">
-						<td colspan="4"><k-text>No shared collections — check the connection, then Reload.</k-text></td>
+						<td colspan="4"><k-text>{{ $t("orimora.sync.mapping.empty") }}</k-text></td>
 					</tr>
 				</tbody>
 			</table>
 
 			<k-button icon="check" variant="filled" theme="positive" class="k-orimora-cta" :disabled="busy" @click="saveMapping">
-				Save mapping
+				{{ $t("orimora.sync.mapping.save") }}
 			</k-button>
 		</section>
 
 		<!-- Browse & import: curate which published documents become pages -->
 		<section class="k-orimora-section">
 			<div class="k-orimora-head">
-				<k-headline>Browse &amp; import</k-headline>
+				<k-headline>{{ $t("orimora.sync.browse.title") }}</k-headline>
 				<k-button icon="search" size="sm" variant="filled" :disabled="!status.configured || busy" @click="loadBrowse">
-					{{ browseLoaded ? "Reload documents" : "Load documents" }}
+					{{ browseLoaded ? $t("orimora.sync.browse.reload") : $t("orimora.sync.browse.load") }}
 				</k-button>
 			</div>
 
-			<k-text class="k-orimora-help">
-				Pick the published documents to import as pages. Re-importing replaces a page's
-				title + body (Orimora owns them); status and other edits are kept. Nothing is
-				ever auto-removed — unselect-and-it-stays is curation, not a mirror.
-			</k-text>
+			<k-text class="k-orimora-help">{{ $t("orimora.sync.browse.help") }}</k-text>
 
 			<k-box v-if="browseLoaded && !browse.length" theme="empty" class="k-orimora-status">
-				<k-text>The token does not expose any shared documents.</k-text>
+				<k-text>{{ $t("orimora.sync.browse.none") }}</k-text>
 			</k-box>
 
 			<div v-for="col in browse" :key="col.id" class="k-orimora-browse-collection">
@@ -161,7 +143,7 @@
 				<k-box v-if="col.error" theme="negative" class="k-orimora-status">
 					<k-text>{{ col.error }}</k-text>
 				</k-box>
-				<k-text v-else-if="!col.documents.length">No published documents here.</k-text>
+				<k-text v-else-if="!col.documents.length">{{ $t("orimora.sync.browse.colNone") }}</k-text>
 
 				<template v-else>
 					<table class="k-orimora-table">
@@ -170,8 +152,8 @@
 								<th class="k-orimora-check">
 									<input type="checkbox" :checked="allChecked(col)" @change="toggleAll(col, $event.target.checked)" />
 								</th>
-								<th>Title</th>
-								<th>State</th>
+								<th>{{ $t("orimora.sync.browse.colTitle") }}</th>
+								<th>{{ $t("orimora.sync.browse.colState") }}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -192,7 +174,7 @@
 						:disabled="busy || !selectedIds(col).length"
 						@click="importCollection(col)"
 					>
-						Import selected ({{ selectedIds(col).length }})
+						{{ $t("orimora.sync.browse.import") }} ({{ selectedIds(col).length }})
 					</k-button>
 				</template>
 			</div>
@@ -200,35 +182,28 @@
 
 		<!-- Mermaid help (optional frontend rendering) -->
 		<section class="k-orimora-section">
-			<k-headline>Mermaid diagrams (optional)</k-headline>
-			<k-text class="k-orimora-help">
-				Imported documents keep their <code>```mermaid</code> code blocks, and the plugin
-				already converts them to the markup mermaid renders. To actually draw the diagrams
-				on your site, do two one-time steps:
-			</k-text>
+			<k-headline>{{ $t("orimora.sync.mermaid.title") }}</k-headline>
+			<k-text class="k-orimora-help">{{ $t("orimora.sync.mermaid.intro") }}</k-text>
 			<ol class="k-orimora-steps">
 				<li>
-					Self-host the library — drop <code>mermaid.min.js</code> into your site's
-					<code>/assets/</code>:
+					{{ $t("orimora.sync.mermaid.step1") }}
 					<pre class="k-orimora-pre">curl -L https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js -o assets/mermaid.min.js</pre>
 				</li>
 				<li>
-					Include the snippet once, before <code>&lt;/body&gt;</code> in your template/layout:
+					{{ $t("orimora.sync.mermaid.step2") }}
 					<pre class="k-orimora-pre">&lt;?php snippet('orimora-mermaid') ?&gt;</pre>
 				</li>
 			</ol>
-			<k-text class="k-orimora-help">
-				The library only loads on pages that contain a diagram. To load it from somewhere
-				else, set the <code>orimora.sync.mermaidUrl</code> option in
-				<code>site/config/config.php</code>.
-			</k-text>
+			<k-text class="k-orimora-help">{{ $t("orimora.sync.mermaid.outro") }}</k-text>
 		</section>
 
 		<!-- Last import / refresh report -->
 		<k-box v-if="report" :theme="report.failed ? 'negative' : 'positive'" class="k-orimora-report">
 			<k-text>
-				Created {{ report.created }} · updated {{ report.updated }} · unchanged
-				{{ report.unchanged }} · failed {{ report.failed }}.
+				{{ $t("orimora.sync.report.created") }} {{ report.created }} ·
+				{{ $t("orimora.sync.report.updated") }} {{ report.updated }} ·
+				{{ $t("orimora.sync.report.unchanged") }} {{ report.unchanged }} ·
+				{{ $t("orimora.sync.report.failed") }} {{ report.failed }}.
 			</k-text>
 			<ul v-if="report.errors && report.errors.length">
 				<li v-for="(err, i) in report.errors" :key="i">{{ err }}</li>
@@ -271,8 +246,8 @@ export default {
 	},
 	computed: {
 		tokenPlaceholder() {
-			if (this.tokenFromConfig) return "set in config.php";
-			return this.status.hasToken ? "•••••• (stored — leave blank to keep)" : "kb_…";
+			if (this.tokenFromConfig) return this.$t("orimora.sync.connection.tokenConfig");
+			return this.status.hasToken ? this.$t("orimora.sync.connection.tokenStored") : "kb_…";
 		},
 		// One source of truth: the mapping collection dropdown uses exactly the
 		// collections the browse list shows, so the two can never disagree.
@@ -308,7 +283,7 @@ export default {
 				this.status.hasToken = res.hasToken;
 				this.url = res.baseUrl;
 				this.token = "";
-				this.$panel.notification.success("Connection saved.");
+				this.$panel.notification.success(this.$t("orimora.sync.connection.saved"));
 				// Reflect the (possibly new) connection in the browse + mapping lists.
 				if (this.status.configured) {
 					this.loadBrowse(true);
@@ -336,9 +311,9 @@ export default {
 			return this.pages.some((p) => p.id === id);
 		},
 		badgeLabel(state) {
-			if (state === "new") return "new";
-			if (state === "newer") return "newer version";
-			return "imported";
+			if (state === "new") return this.$t("orimora.sync.state.new");
+			if (state === "newer") return this.$t("orimora.sync.state.newer");
+			return this.$t("orimora.sync.state.imported");
 		},
 		selectedIds(col) {
 			return col.documents.filter((d) => d.checked).map((d) => d.id);
@@ -364,7 +339,7 @@ export default {
 					}));
 					this.browseLoaded = true;
 				} else if (!silent) {
-					this.$panel.notification.error(res.error || "Could not load documents.");
+					this.$panel.notification.error(res.error || this.$t("orimora.sync.browse.loadError"));
 				}
 			} catch (e) {
 				if (!silent) {
@@ -385,9 +360,9 @@ export default {
 				const res = await this.$api.post("orimora/import", { collectionId: col.id, ids });
 				this.report = res.report;
 				if (res.ok) {
-					this.$panel.notification.success("Import complete.");
+					this.$panel.notification.success(this.$t("orimora.sync.browse.importComplete"));
 				} else {
-					this.$panel.notification.error("Import finished with errors — see the report.");
+					this.$panel.notification.error(this.$t("orimora.sync.browse.importErrors"));
 				}
 				// Refresh the badges (new → imported) without losing the other selections.
 				await this.loadBrowse();
@@ -403,7 +378,7 @@ export default {
 				// Only collections with a chosen parent are mapped; the rest are skipped.
 				const rules = this.rules.filter((r) => r.parent);
 				await this.$api.post("orimora/mapping", { rules });
-				this.$panel.notification.success("Mapping saved.");
+				this.$panel.notification.success(this.$t("orimora.sync.mapping.saved"));
 			} catch (e) {
 				this.$panel.notification.error(e.message);
 			} finally {
@@ -417,9 +392,9 @@ export default {
 				const res = await this.$api.post("orimora/sync");
 				this.report = res.report;
 				if (res.ok) {
-					this.$panel.notification.success("Refresh complete.");
+					this.$panel.notification.success(this.$t("orimora.sync.refreshDone.complete"));
 				} else {
-					this.$panel.notification.error("Refresh finished with errors — see the report.");
+					this.$panel.notification.error(this.$t("orimora.sync.refreshDone.errors"));
 				}
 			} catch (e) {
 				this.$panel.notification.error(e.message);

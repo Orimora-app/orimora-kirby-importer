@@ -16,6 +16,7 @@ load([
 	'Orimora\\Kirby\\OrimoraException'   => 'src/OrimoraException.php',
 	'Orimora\\Kirby\\Mapping'            => 'src/Mapping.php',
 	'Orimora\\Kirby\\MappingStore'       => 'src/MappingStore.php',
+	'Orimora\\Kirby\\ConnectionStore'    => 'src/ConnectionStore.php',
 	'Orimora\\Kirby\\ImageImporter'      => 'src/ImageImporter.php',
 	'Orimora\\Kirby\\PageUpserter'       => 'src/PageUpserter.php',
 	'Orimora\\Kirby\\SyncReport'         => 'src/SyncReport.php',
@@ -63,6 +64,11 @@ Kirby::plugin('orimora/sync', [
 				'pattern' => 'orimora/collections',
 				'method'  => 'GET',
 				'action'  => fn () => Api::collections(),
+			],
+			[
+				'pattern' => 'orimora/connection',
+				'method'  => 'POST',
+				'action'  => fn () => Api::saveConnection(kirby()->request()->body()->toArray()),
 			],
 			[
 				'pattern' => 'orimora/mapping',

@@ -5,9 +5,9 @@ share and pulling** them over the read-only Pull-API. Orimora is the source of
 truth; the plugin maps each Orimora collection to a Kirby parent page + template
 and writes one page per published document. It builds on the Orimora Pull-API (see the docs site).
 
-> **Status:** v0.2.1. Pull / browse-import model. Working core: read-only
-> Pull-API client (folder-share token), a **Panel area** (status, mapping editor,
-> "Sync now"), full-pull sync with **orphan unlisting**, a **CLI command** and a
+> **Status:** v0.3.0. Pull / browse-import model. Working core: read-only
+> Pull-API client (folder-share token), a **Panel area** (connection editor,
+> mapping editor, "Sync now"), full-pull sync with **orphan unlisting**, a **CLI command** and a
 > **cron route**, and **image sideload** (downloaded into the page + rewritten to
 > Kirby `(image: …)` tags). The page tree is flat (nesting is v2).
 
@@ -19,8 +19,12 @@ Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown 
 
 1. In **Orimora**, open a collection's menu → **"Connect to a service"**, target
    **CMS** — this mints a read-only, published-only **folder-share token** (`kb_…`).
-2. In **Kirby**, set the connection in `site/config/config.php` (the token is a
-   secret — it lives in config, never in Panel-editable content):
+2. In **Kirby**, open **Orimora** in the Panel and enter the **URL + folder-share
+   token** under *Connection* → **Save connection**. (Stored under `site/orimora/`;
+   the token is write-only and never shown again.)
+
+   For a hardened setup you can instead set it in `site/config/config.php` — these
+   take precedence and keep the secret out of any file (gitignore `site/orimora/`):
     ```php
     return [
       'orimora.sync.url'      => 'https://wiki.example.com',
@@ -28,9 +32,9 @@ Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown 
       'orimora.sync.routeKey' => '…random…', // optional: enables the cron route
     ];
     ```
-3. In the Panel, open **Orimora** in the menu: load the shared collections, map
-   each to a Kirby **parent page + template + status**, and **Save mapping**.
-   (The target parent pages and templates must already exist in your Kirby site.)
+3. Still in the Panel: load the shared collections, map each to a Kirby **parent
+   page + template + status**, and **Save mapping**. (The target parent pages and
+   templates must already exist in your Kirby site.)
 4. Hit **Sync now** — or run it headless (below). Each published document becomes
    a page under its mapped parent. A re-sync overwrites title + body of the pages
    it owns; documents removed/unpublished in Orimora are set to **unlisted**.
@@ -68,9 +72,10 @@ npm run build      # kirbyup → index.js
   trust boundary is **outbound**: the plugin calls Orimora with the folder-share
   token. The token is read-only + published-only (enforced server-side), so it
   can neither write to Orimora nor expose drafts.
-- **The token lives in `config.php`**, never in a Panel-editable content file —
-  it stays out of backups and version control. The Panel only ever sees _whether_
-  a connection is configured, never the token.
+- **The token** is set either in the Panel (stored under `site/orimora/`, write-only,
+  never shown again) or — for hardened setups — in `config.php`, which takes
+  precedence and keeps the secret out of any file. The Panel only ever sees
+  _whether_ a connection is configured, never the token itself.
 - **Field-separator safety.** Content is written through Kirby's Page API, whose
   content serializer escapes the `----` field separator automatically — a Markdown
   body containing `----` (thematic breaks, tables, Setext headings) can never

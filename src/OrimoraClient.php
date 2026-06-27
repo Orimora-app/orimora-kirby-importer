@@ -31,10 +31,8 @@ final class OrimoraClient
 
 	public static function fromConfig(): self
 	{
-		return new self(
-			rtrim((string) kirby()->option('orimora.sync.url', ''), '/'),
-			(string) kirby()->option('orimora.sync.token', '')
-		);
+		$conn = new ConnectionStore();
+		return new self(rtrim($conn->url(), '/'), $conn->token());
 	}
 
 	public function isConfigured(): bool

@@ -34,9 +34,12 @@ eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
 - **Ausgehend.** Das Plugin ruft Orimora mit dem Folder-Share-Token (`Bearer kb_…`)
   über `Kirby\Http\Remote`. Token ist nur-lesend + nur-veröffentlicht
   (serverseitig erzwungen) → kann nichts schreiben/leaken.
-- **Token-Hygiene:** ausschließlich aus `config.php` (`orimora.sync.token`), **nie**
-  in einer Panel-editierbaren Content-/Storage-Datei (würde in Backups/Git landen).
-  Die Panel-UI sieht nur _ob_ konfiguriert ist, nie das Token.
+- **Token-Hygiene / Verbindung:** `config.php` (`orimora.sync.url`/`.token`) **gewinnt
+  immer** (gehärteter Pfad — Secret bleibt aus jeder Datei). Ist dort nichts gesetzt, gilt
+  der **Panel-editierbare** Wert aus `site/orimora/connection.json` (`ConnectionStore`).
+  Das Token ist **write-only** (leeres Feld behält das gespeicherte) und wird **nie** ans
+  Panel zurückgegeben — die UI sieht nur _ob_ konfiguriert + die (nicht-geheime) Base-URL.
+  Empfehlung in der UI: `site/orimora/` gitignoren bzw. das Token für Härtung in `config.php`.
 - **`----`-Escaping ist KEIN Handarbeit-Footgun mehr.** Wir schreiben Inhalte über
   die **Kirby Page-API** (`Page::create`/`$page->update`), deren Content-Serializer
   den Feld-Separator `----` automatisch escaped. Ein Markdown-Body mit `----`
@@ -70,6 +73,9 @@ eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
   `decodeBody`/`extractData` sind Kirby-frei getestet.
 - `src/Mapping.php` / `MappingStore.php` — Auflösung Collection→Ziel bzw.
   JSON-Persistenz (`site/orimora/mapping.json`); `normalize()` pure + getestet.
+- `src/ConnectionStore.php` — Verbindung (URL+Token): config-Override gewinnt, sonst
+  `site/orimora/connection.json` (Panel-editierbar, Token write-only); `resolve()`/`merge()`
+  pure + getestet.
 - `src/ImageImporter.php` — Bild-Sideload (download → Page-File → `(image: …)`-Rewrite);
   pure Helfer (`localImageSrcs`/`kirbyImageTag`/`filenameFor`) Kirby-frei getestet.
 - `src/PageUpserter.php` — Page anlegen/aktualisieren (Kern; Kirby-Runtime).
@@ -86,8 +92,7 @@ sicherheits-/parsing-kritische Logik bekommt ebenfalls einen Test.
 
 ## v1-Grenzen (bewusst)
 
-Flacher Baum (keine Hierarchie) · eine Pull-Quelle · Full-Pull statt inkrementell ·
-Verbindung config-only (Panel-editierbar erst, wenn die Secret-Frage sauber gelöst ist).
+Flacher Baum (keine Hierarchie) · eine Pull-Quelle · Full-Pull statt inkrementell.
 
 **Bild-Sideload (umgesetzt):** `ImageImporter` lädt die relativen
 `/uploads/attachments/…`-Bilder eines Docs mit dem Folder-Share-Token vom Orimora-Host,

@@ -7,7 +7,7 @@
 					icon="refresh"
 					variant="filled"
 					theme="positive"
-					:disabled="!configured || busy"
+					:disabled="!status.configured || busy"
 					@click="runSync"
 				>
 					Sync now
@@ -15,22 +15,60 @@
 			</template>
 		</k-header>
 
-		<!-- Connection status (token lives in config.php, never shown here) -->
-		<k-box :theme="configured ? 'positive' : 'negative'" class="k-orimora-status">
-			<k-text v-if="configured">
-				Connected to <strong>{{ baseUrl }}</strong> via the folder-share token in
-				<code>config.php</code>.
+		<!-- Connection (editable here; config.php still wins, token write-only) -->
+		<section class="k-orimora-section">
+			<k-headline>Connection</k-headline>
+
+			<k-box v-if="urlFromConfig || tokenFromConfig" theme="info" class="k-orimora-status">
+				<k-text>
+					Some values come from <code>config.php</code> (<code>orimora.sync.*</code>) and
+					take precedence over what you enter here.
+				</k-text>
+			</k-box>
+
+			<table class="k-orimora-table">
+				<tbody>
+					<tr>
+						<th>Orimora URL</th>
+						<td>
+							<input v-model="url" type="url" placeholder="https://wiki.example.com" :disabled="urlFromConfig" />
+						</td>
+					</tr>
+					<tr>
+						<th>Folder-share token</th>
+						<td>
+							<input v-model="token" type="password" autocomplete="off" :disabled="tokenFromConfig" :placeholder="tokenPlaceholder" />
+						</td>
+					</tr>
+				</tbody>
+			</table>
+
+			<k-text class="k-orimora-help">
+				Stored on the server under <code>site/orimora/</code>. For a hardened setup, set
+				<code>orimora.sync.token</code> in <code>config.php</code> (and gitignore
+				<code>site/orimora/</code>).
 			</k-text>
-			<k-text v-else>
-				Not configured. Set <code>orimora.sync.url</code> and
-				<code>orimora.sync.token</code> in <code>site/config/config.php</code>.
-			</k-text>
-		</k-box>
+
+			<k-button
+				icon="check"
+				variant="filled"
+				theme="positive"
+				:disabled="busy || (urlFromConfig && tokenFromConfig)"
+				@click="saveConnection"
+			>
+				Save connection
+			</k-button>
+
+			<k-box :theme="status.configured ? 'positive' : 'negative'" class="k-orimora-status">
+				<k-text v-if="status.configured">Connected to <strong>{{ status.baseUrl }}</strong>.</k-text>
+				<k-text v-else>Not connected yet — enter the URL + token above.</k-text>
+			</k-box>
+		</section>
 
 		<!-- Collections (helper: shows what the token can see) -->
 		<section class="k-orimora-section">
 			<k-headline>Shared collections</k-headline>
-			<k-button icon="search" size="sm" :disabled="!configured || busy" @click="loadCollections">
+			<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadCollections">
 				Load from Orimora
 			</k-button>
 			<k-table
@@ -121,6 +159,9 @@ export default {
 	props: {
 		configured: Boolean,
 		baseUrl: String,
+		hasToken: Boolean,
+		urlFromConfig: Boolean,
+		tokenFromConfig: Boolean,
 		mapping: { type: Object, default: () => ({ rules: [], fallback: null }) },
 	},
 	data() {
@@ -129,13 +170,46 @@ export default {
 			busy: false,
 			collections: [],
 			report: null,
+			// Connection (token is write-only — never prefilled).
+			url: this.baseUrl || "",
+			token: "",
+			status: {
+				configured: this.configured,
+				baseUrl: this.baseUrl || "",
+				hasToken: this.hasToken,
+			},
 			rules: Array.isArray(m.rules) ? JSON.parse(JSON.stringify(m.rules)) : [],
 			fallback: m.fallback
 				? JSON.parse(JSON.stringify(m.fallback))
 				: { parent: "", template: "default", status: "unlisted" },
 		};
 	},
+	computed: {
+		tokenPlaceholder() {
+			if (this.tokenFromConfig) return "set in config.php";
+			return this.status.hasToken ? "•••••• (stored — leave blank to keep)" : "kb_…";
+		},
+	},
 	methods: {
+		async saveConnection() {
+			this.busy = true;
+			try {
+				const res = await this.$api.post("orimora/connection", {
+					url: this.url,
+					token: this.token,
+				});
+				this.status.configured = res.configured;
+				this.status.baseUrl = res.baseUrl;
+				this.status.hasToken = res.hasToken;
+				this.url = res.baseUrl;
+				this.token = "";
+				this.$panel.notification.success("Connection saved.");
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
 		addRule() {
 			this.rules.push({ collection: "", parent: "", template: "default", status: "unlisted" });
 		},

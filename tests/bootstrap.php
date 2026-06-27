@@ -13,4 +13,5 @@ require_once $src . 'OrimoraException.php';
 require_once $src . 'OrimoraClient.php';
 require_once $src . 'Mapping.php';
 require_once $src . 'MappingStore.php';
+require_once $src . 'ConnectionStore.php';
 require_once $src . 'ImageImporter.php';

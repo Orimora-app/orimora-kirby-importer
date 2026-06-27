@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Orimora\Kirby\Panel;
 
 use Kirby\Exception\PermissionException;
+use Orimora\Kirby\ConnectionStore;
 use Orimora\Kirby\MappingStore;
 use Orimora\Kirby\OrimoraClient;
 use Orimora\Kirby\OrimoraException;
@@ -36,13 +37,44 @@ final class Api
 	 */
 	public static function initialProps(): array
 	{
-		$client = OrimoraClient::fromConfig();
+		return [
+			...self::connectionState(),
+			'mapping' => (new MappingStore())->load(),
+		];
+	}
+
+	/**
+	 * Non-secret connection status for the Panel (never the token itself).
+	 *
+	 * @return array<string,mixed>
+	 */
+	private static function connectionState(): array
+	{
+		$conn = new ConnectionStore();
 
 		return [
-			'configured' => $client->isConfigured(),
-			'baseUrl'    => (string) kirby()->option('orimora.sync.url', ''),
-			'mapping'    => (new MappingStore())->load(),
+			'configured'      => OrimoraClient::fromConfig()->isConfigured(),
+			'baseUrl'         => $conn->url(),
+			'hasToken'        => $conn->token() !== '',
+			'urlFromConfig'   => $conn->urlFromConfig(),
+			'tokenFromConfig' => $conn->tokenFromConfig(),
 		];
+	}
+
+	/**
+	 * Saves the Panel-entered connection (URL + token). Admin-only; the token is
+	 * write-only (a blank value keeps the stored one). Returns the refreshed,
+	 * token-free connection status.
+	 *
+	 * @param array<string,mixed> $input
+	 * @return array<string,mixed>
+	 */
+	public static function saveConnection(array $input): array
+	{
+		self::requireAdmin();
+		(new ConnectionStore())->save($input);
+
+		return ['ok' => true, ...self::connectionState()];
 	}
 
 	/**

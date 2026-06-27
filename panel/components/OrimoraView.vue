@@ -53,6 +53,7 @@
 				icon="check"
 				variant="filled"
 				theme="positive"
+				class="k-orimora-cta"
 				:disabled="busy || (urlFromConfig && tokenFromConfig)"
 				@click="saveConnection"
 			>
@@ -63,19 +64,6 @@
 				<k-text v-if="status.configured">Connected to <strong>{{ status.baseUrl }}</strong>.</k-text>
 				<k-text v-else>Not connected yet — enter the URL + token above.</k-text>
 			</k-box>
-		</section>
-
-		<!-- Collections (helper: shows what the token can see) -->
-		<section class="k-orimora-section">
-			<k-headline>Shared collections</k-headline>
-			<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadCollections()">
-				Load from Orimora
-			</k-button>
-			<k-table
-				v-if="collections.length"
-				:columns="{ name: { label: 'Name' }, slug: { label: 'Slug' }, id: { label: 'ID' } }"
-				:rows="collections"
-			/>
 		</section>
 
 		<!-- Mapping editor: collection → parent / template / status -->
@@ -297,9 +285,11 @@ export default {
 		},
 	},
 	mounted() {
-		// Populate the collection dropdown on open (quietly — don't block or nag).
+		// Populate the mapping dropdown + the browse list on open (quietly — don't
+		// block the UI or nag on a transient error).
 		if (this.status.configured) {
 			this.loadCollections(true);
+			this.loadBrowse(true);
 		}
 	},
 	methods: {
@@ -316,6 +306,11 @@ export default {
 				this.url = res.baseUrl;
 				this.token = "";
 				this.$panel.notification.success("Connection saved.");
+				// Reflect the (possibly new) connection in the mapping + browse lists.
+				if (this.status.configured) {
+					this.loadCollections(true);
+					this.loadBrowse(true);
+				}
 			} catch (e) {
 				this.$panel.notification.error(e.message);
 			} finally {
@@ -373,8 +368,10 @@ export default {
 				d.checked = checked;
 			});
 		},
-		async loadBrowse() {
-			this.busy = true;
+		async loadBrowse(silent = false) {
+			if (!silent) {
+				this.busy = true;
+			}
 			try {
 				const res = await this.$api.get("orimora/browse");
 				if (res.ok) {
@@ -383,13 +380,17 @@ export default {
 						documents: (c.documents || []).map((d) => ({ ...d, checked: false })),
 					}));
 					this.browseLoaded = true;
-				} else {
+				} else if (!silent) {
 					this.$panel.notification.error(res.error || "Could not load documents.");
 				}
 			} catch (e) {
-				this.$panel.notification.error(e.message);
+				if (!silent) {
+					this.$panel.notification.error(e.message);
+				}
 			} finally {
-				this.busy = false;
+				if (!silent) {
+					this.busy = false;
+				}
 			}
 		},
 		async importCollection(col) {
@@ -474,7 +475,16 @@ export default {
 	border: 1px solid var(--color-border);
 	border-radius: var(--rounded);
 	background: var(--color-white);
+	color: var(--color-black);
 	font: inherit;
+}
+.k-orimora-help {
+	display: block;
+	margin: var(--spacing-3) 0;
+	color: var(--color-text-dimmed);
+}
+.k-orimora-cta {
+	margin-bottom: var(--spacing-6);
 }
 .k-orimora-fallback-title {
 	margin-top: var(--spacing-6);

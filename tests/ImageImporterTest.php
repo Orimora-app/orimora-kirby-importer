@@ -55,16 +55,36 @@ final class ImageImporterTest extends TestCase
 		);
 	}
 
-	public function testFilenameForUsesUrlBasenameAndForcedExt(): void
+	public function testFilenameForUsesUrlBasenameForcedExtAndHashSuffix(): void
 	{
+		$url = '/uploads/attachments/team/15b1b6dba4395d5bc4b7636c303afd7d.png';
 		self::assertSame(
-			'15b1b6dba4395d5bc4b7636c303afd7d.png',
-			ImageImporter::filenameFor('/uploads/attachments/team/15b1b6dba4395d5bc4b7636c303afd7d.png', 'png')
+			'15b1b6dba4395d5bc4b7636c303afd7d-' . substr(sha1($url), 0, 8) . '.png',
+			ImageImporter::filenameFor($url, 'png')
 		);
 	}
 
 	public function testFilenameForFallsBackWhenBasenameEmpty(): void
 	{
-		self::assertSame('orimora-image.webp', ImageImporter::filenameFor('/uploads/attachments/t/.webp', 'webp'));
+		$url = '/uploads/attachments/t/.webp';
+		self::assertSame(
+			'orimora-image-' . substr(sha1($url), 0, 8) . '.webp',
+			ImageImporter::filenameFor($url, 'webp')
+		);
+	}
+
+	public function testFilenameForDistinguishesSameBasenameDifferentUrl(): void
+	{
+		$a = ImageImporter::filenameFor('/uploads/attachments/team-a/img.png', 'png');
+		$b = ImageImporter::filenameFor('/uploads/attachments/team-b/img.png', 'png');
+		self::assertNotSame($a, $b);
+	}
+
+	public function testContentLengthIsCaseInsensitive(): void
+	{
+		self::assertSame(123, ImageImporter::contentLength(['Content-Length' => '123']));
+		self::assertSame(123, ImageImporter::contentLength(['content-length' => '123']));
+		self::assertNull(ImageImporter::contentLength(['X-Other' => '1']));
+		self::assertNull(ImageImporter::contentLength(['Content-Length' => 'nope']));
 	}
 }

@@ -6,7 +6,7 @@ source of truth for **title + body**; you map each collection to a Kirby parent
 page + template, then curate which documents become pages. It builds on the
 Orimora Pull-API (see the docs site).
 
-> **Status:** v0.8.0. **Curation model** (browse → import selected — *not* a
+> **Status:** v0.8.1. **Curation model** (browse → import selected — *not* a
 > full mirror). Working core: read-only Pull-API client (folder-share token), a
 > **Panel area** (connection editor, a **per-collection mapping table** with
 > parent/template/status pickers, **browse & import** with per-doc state badges,

@@ -21,6 +21,9 @@ use Kirby\Filesystem\F;
  */
 final class ConnectionStore
 {
+	/** Memoized stored values — `connection.json` is read at most once per instance. */
+	private ?array $stored = null;
+
 	private function file(): string
 	{
 		return kirby()->root('site') . '/orimora/connection.json';
@@ -29,11 +32,15 @@ final class ConnectionStore
 	/** @return array{url:string,token:string} the stored (not config) values */
 	public function load(): array
 	{
+		if ($this->stored !== null) {
+			return $this->stored;
+		}
+
 		$file = $this->file();
 		$data = F::exists($file) ? Json::read($file) : [];
 		$data = is_array($data) ? $data : [];
 
-		return [
+		return $this->stored = [
 			'url'   => trim((string) ($data['url'] ?? '')),
 			'token' => trim((string) ($data['token'] ?? '')),
 		];
@@ -46,7 +53,16 @@ final class ConnectionStore
 	 */
 	public function save(array $input): void
 	{
-		F::write($this->file(), Json::encode(self::merge($input, $this->load()), true));
+		$merged = self::merge($input, $this->load());
+		F::write($this->file(), Json::encode($merged, true));
+		$this->stored = $merged;
+	}
+
+	/** True when a base URL is set but not over HTTPS (token would travel in clear). */
+	public function urlIsInsecure(): bool
+	{
+		$url = $this->url();
+		return $url !== '' && !str_starts_with(strtolower($url), 'https://');
 	}
 
 	/** Effective base URL — the config option wins over the stored value. */

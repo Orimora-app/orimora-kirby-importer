@@ -118,6 +118,20 @@ Mapping-Auflösung, `MappingStore::normalize`, `PageUpserter::reimportState`
 eine Kirby-Laufzeit (Integrationstest in einer Kirby-Test-Suite, nicht hier). Neue
 sicherheits-/parsing-kritische Logik bekommt ebenfalls einen Test.
 
+## Audit (0.8.1) — gehärtet + bewusst akzeptiert
+
+Quality/Security-Audit gemacht. Basis solide (Token nie geloggt/zurückgegeben,
+Mutationen admin-gated, `impersonate('kirby')` eng, SSL-Verify an, SVG aus,
+`----`-Escaping via Page-API, Cron timing-safe). **Gehärtet:** Bild-Download prüft
+jetzt echte Bild-Bytes (`getimagesizefromstring`, blockt Nicht-Bilder unter
+Bild-Endung), HEAD-Vorabprüfung auf `Content-Length` vor dem Buffern, `..`-Pfade
+abgelehnt, Dateiname mit URL-Hash-Suffix (keine Kollision), https-Warnung beim
+Verbinden, `ConnectionStore` liest `connection.json` nur noch einmal/Instanz.
+**Bewusst akzeptiert (v2/Backlog):** `browse` ist nicht admin-gated (read-only,
+publizierte Inhalte); kein PHPStan (getkirby/kirby v4 nicht über Packagist);
+`templatesList` nur Top-Level-Blueprints; `pagesList`/`ownedByOrimoraId`
+traversieren den vollen Index (Admin-Kontext, vertretbar).
+
 ## v1-Grenzen (bewusst)
 
 Flacher Baum (keine Hierarchie) · eine Pull-Quelle · Full-Pull statt inkrementell.

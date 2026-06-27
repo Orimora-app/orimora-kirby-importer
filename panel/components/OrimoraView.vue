@@ -23,6 +23,10 @@
 				<k-text>{{ $t("orimora.sync.connection.configNotice") }}</k-text>
 			</k-box>
 
+			<k-box v-if="status.urlInsecure" theme="negative" class="k-orimora-status">
+				<k-text>{{ $t("orimora.sync.connection.insecure") }}</k-text>
+			</k-box>
+
 			<table class="k-orimora-table">
 				<tbody>
 					<tr>
@@ -220,6 +224,7 @@ export default {
 		hasToken: Boolean,
 		urlFromConfig: Boolean,
 		tokenFromConfig: Boolean,
+		urlInsecure: Boolean,
 		mapping: { type: Object, default: () => ({ rules: [] }) },
 		pages: { type: Array, default: () => [] },
 		templates: { type: Array, default: () => ["default"] },
@@ -238,6 +243,7 @@ export default {
 				configured: this.configured,
 				baseUrl: this.baseUrl || "",
 				hasToken: this.hasToken,
+				urlInsecure: this.urlInsecure,
 			},
 			// One row per shared collection (reconciled once browse loads); seeded
 			// from any stored rules so existing targets survive a reload.
@@ -281,6 +287,7 @@ export default {
 				this.status.configured = res.configured;
 				this.status.baseUrl = res.baseUrl;
 				this.status.hasToken = res.hasToken;
+				this.status.urlInsecure = res.urlInsecure;
 				this.url = res.baseUrl;
 				this.token = "";
 				this.$panel.notification.success(this.$t("orimora.sync.connection.saved"));

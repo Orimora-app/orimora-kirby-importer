@@ -69,6 +69,11 @@ final class ImageImporter
 	/** Returns the local page-file name for an Orimora image URL, or null on failure. */
 	private function localFileFor(Page $page, string $url): ?string
 	{
+		// Never let a crafted body walk out of /uploads/attachments via `..`.
+		if (str_contains($url, '..')) {
+			return null;
+		}
+
 		// Idempotent: reuse a previously sideloaded file (matched by source URL).
 		foreach ($page->files() as $file) {
 			if ($file->orimorasrc()->value() === $url) {
@@ -106,14 +111,26 @@ final class ImageImporter
 		}
 	}
 
-	/** Downloads the bytes with the folder-share token. Null on non-200/empty/oversized. */
+	/**
+	 * Downloads the bytes with the folder-share token. Null on
+	 * non-200/empty/oversized/not-an-image.
+	 */
 	private function download(string $url): ?string
 	{
-		$res = Remote::get($url, [
-			'timeout' => self::TIMEOUT,
-			'headers' => ['Authorization' => 'Bearer ' . $this->token],
-		]);
+		$headers = ['Authorization' => 'Bearer ' . $this->token];
 
+		// Cheap pre-check: skip an oversized attachment before buffering it. If the
+		// server omits Content-Length (or doesn't answer HEAD), the post-download
+		// size guard below still applies.
+		$head = Remote::head($url, ['timeout' => self::TIMEOUT, 'headers' => $headers]);
+		if ($head->code() === 200) {
+			$len = self::contentLength($head->headers());
+			if ($len !== null && $len > self::MAX_BYTES) {
+				return null;
+			}
+		}
+
+		$res = Remote::get($url, ['timeout' => self::TIMEOUT, 'headers' => $headers]);
 		if ($res->code() !== 200) {
 			return null;
 		}
@@ -123,10 +140,38 @@ final class ImageImporter
 			return null;
 		}
 
+		// Defense-in-depth: only store bytes that really are a raster image. Guards
+		// against a compromised/misconfigured host serving non-image content (HTML,
+		// SVG, …) under an image extension.
+		if (getimagesizefromstring($data) === false) {
+			return null;
+		}
+
 		return $data;
 	}
 
-	/** A safe, stable file name from the Orimora URL (its basename is a hex hash). */
+	/**
+	 * Case-insensitive Content-Length lookup, or null if absent/non-numeric. Pure.
+	 *
+	 * @param array<string,mixed> $headers
+	 */
+	public static function contentLength(array $headers): ?int
+	{
+		foreach ($headers as $key => $value) {
+			if (strtolower((string) $key) === 'content-length') {
+				$v = is_array($value) ? ($value[0] ?? '') : $value;
+				return is_numeric($v) ? (int) $v : null;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * A safe, stable, collision-free file name from the Orimora URL. The basename
+	 * is usually a hex hash already; a short hash of the full URL is appended so
+	 * two different sources can never resolve to the same page-file name.
+	 */
 	public static function filenameFor(string $url, string $ext): string
 	{
 		$base = (string) pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_FILENAME);
@@ -135,7 +180,7 @@ final class ImageImporter
 			$base = 'orimora-image';
 		}
 
-		return $base . '.' . $ext;
+		return $base . '-' . substr(sha1($url), 0, 8) . '.' . $ext;
 	}
 
 	/** Builds a Kirby `(image: file alt: …)` tag; alt is cleaned of tag-breaking chars. */

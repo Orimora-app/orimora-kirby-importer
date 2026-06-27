@@ -14,6 +14,7 @@ return [
 	'orimora.sync.connection.save'         => 'Verbindung speichern',
 	'orimora.sync.connection.connected'    => 'Verbunden mit',
 	'orimora.sync.connection.notConnected' => 'Noch nicht verbunden — oben URL + Token eintragen.',
+	'orimora.sync.connection.insecure'     => 'Die Orimora-URL ist nicht HTTPS — das Ordner-Freigabe-Token würde im Klartext übertragen. Bitte eine https://-URL verwenden.',
 	'orimora.sync.connection.tokenConfig'  => 'in config.php gesetzt',
 	'orimora.sync.connection.tokenStored'  => '•••••• (gespeichert — leer lassen zum Behalten)',
 	'orimora.sync.connection.saved'        => 'Verbindung gespeichert.',

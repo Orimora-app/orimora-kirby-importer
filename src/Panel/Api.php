@@ -109,6 +109,7 @@ final class Api
 			'hasToken'        => $conn->token() !== '',
 			'urlFromConfig'   => $conn->urlFromConfig(),
 			'tokenFromConfig' => $conn->tokenFromConfig(),
+			'urlInsecure'     => $conn->urlIsInsecure(),
 		];
 	}
 

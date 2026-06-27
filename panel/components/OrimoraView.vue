@@ -71,9 +71,27 @@
 			<k-headline>
 				Mapping
 				<template #buttons>
-					<k-button icon="add" size="sm" @click="addRule">Add rule</k-button>
+					<k-button icon="refresh" size="sm" :disabled="!status.configured || busy" @click="loadBrowse">
+						Reload
+					</k-button>
+					<k-button icon="add" size="sm" :disabled="!collections.length" @click="addRule">Add rule</k-button>
 				</template>
 			</k-headline>
+
+			<k-text class="k-orimora-help">
+				A rule routes a collection's documents to a Kirby parent page. Each rule needs a
+				collection <em>and</em> a parent — incomplete rules are not saved.
+			</k-text>
+
+			<k-box v-if="status.configured && !collections.length" theme="info" class="k-orimora-status">
+				<k-text>No collections loaded yet — hit <strong>Reload</strong>, or check the connection.</k-text>
+			</k-box>
+			<k-box v-if="!pages.length" theme="negative" class="k-orimora-status">
+				<k-text>
+					Your Kirby site has no pages to use as an import parent. Create at least one page
+					first, then reopen this view.
+				</k-text>
+			</k-box>
 
 			<table class="k-orimora-table">
 				<thead>
@@ -260,7 +278,6 @@ export default {
 		const m = this.mapping || {};
 		return {
 			busy: false,
-			collections: [],
 			browse: [],
 			browseLoaded: false,
 			report: null,
@@ -283,12 +300,16 @@ export default {
 			if (this.tokenFromConfig) return "set in config.php";
 			return this.status.hasToken ? "•••••• (stored — leave blank to keep)" : "kb_…";
 		},
+		// One source of truth: the mapping collection dropdown uses exactly the
+		// collections the browse list shows, so the two can never disagree.
+		collections() {
+			return this.browse.map((c) => ({ id: c.id, name: c.name || c.id }));
+		},
 	},
 	mounted() {
-		// Populate the mapping dropdown + the browse list on open (quietly — don't
-		// block the UI or nag on a transient error).
+		// Populate the browse list (which also feeds the mapping dropdown) on open,
+		// quietly — don't block the UI or nag on a transient error.
 		if (this.status.configured) {
-			this.loadCollections(true);
 			this.loadBrowse(true);
 		}
 	},
@@ -306,9 +327,8 @@ export default {
 				this.url = res.baseUrl;
 				this.token = "";
 				this.$panel.notification.success("Connection saved.");
-				// Reflect the (possibly new) connection in the mapping + browse lists.
+				// Reflect the (possibly new) connection in the browse + mapping lists.
 				if (this.status.configured) {
-					this.loadCollections(true);
 					this.loadBrowse(true);
 				}
 			} catch (e) {
@@ -328,29 +348,6 @@ export default {
 		},
 		pageInList(id) {
 			return this.pages.some((p) => p.id === id);
-		},
-		// `silent` is used by the on-open auto-load: populate the collection
-		// dropdown without busy-blocking the UI or notifying on a transient error.
-		async loadCollections(silent = false) {
-			if (!silent) {
-				this.busy = true;
-			}
-			try {
-				const res = await this.$api.get("orimora/collections");
-				if (res.ok) {
-					this.collections = res.collections;
-				} else if (!silent) {
-					this.$panel.notification.error(res.error || "Could not load collections.");
-				}
-			} catch (e) {
-				if (!silent) {
-					this.$panel.notification.error(e.message);
-				}
-			} finally {
-				if (!silent) {
-					this.busy = false;
-				}
-			}
 		},
 		badgeLabel(state) {
 			if (state === "new") return "new";
@@ -415,6 +412,14 @@ export default {
 			}
 		},
 		async saveMapping() {
+			// Validate locally so the user gets a precise reason — the server would
+			// otherwise just drop incomplete rules silently.
+			if (this.rules.some((r) => !r.collection || !r.parent)) {
+				this.$panel.notification.error(
+					"Each rule needs both a collection and a parent page. Complete the row, or remove it."
+				);
+				return;
+			}
 			this.busy = true;
 			try {
 				const fallback = this.fallback.parent ? this.fallback : null;

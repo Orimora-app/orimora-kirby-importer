@@ -129,29 +129,6 @@ final class Api
 	}
 
 	/**
-	 * The collections the folder-share token can see — populates the mapping
-	 * editor. Returns `{ ok, collections }` or `{ ok:false, error }`.
-	 *
-	 * @return array<string,mixed>
-	 */
-	public static function collections(): array
-	{
-		try {
-			$rows = OrimoraClient::fromConfig()->collections();
-		} catch (OrimoraException $e) {
-			return ['ok' => false, 'error' => $e->getMessage(), 'collections' => []];
-		}
-
-		$collections = array_map(static fn (array $c): array => [
-			'id'   => (string) ($c['id'] ?? ''),
-			'name' => (string) ($c['name'] ?? ''),
-			'slug' => (string) ($c['slug'] ?? ''),
-		], $rows);
-
-		return ['ok' => true, 'collections' => $collections];
-	}
-
-	/**
 	 * Browse the shared folder: every collection with its published documents and
 	 * a per-document state badge (`new` / `imported` / `newer`) so the operator
 	 * can curate what to import. Read-only — no admin gate.

@@ -61,11 +61,6 @@ Kirby::plugin('orimora/sync', [
 	'api' => [
 		'routes' => [
 			[
-				'pattern' => 'orimora/collections',
-				'method'  => 'GET',
-				'action'  => fn () => Api::collections(),
-			],
-			[
 				'pattern' => 'orimora/connection',
 				'method'  => 'POST',
 				'action'  => fn () => Api::saveConnection(kirby()->request()->body()->toArray()),

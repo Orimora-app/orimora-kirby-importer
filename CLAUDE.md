@@ -94,9 +94,10 @@ Doc lässt seine Page unverändert (kein Entlisten — der Operator entscheidet)
   + getestet (Browse-Badge). Kirby-Runtime für die Schreibpfade.
 - `src/SyncRunner.php` — Refresh-Orchestrierung (eigene Pages aktualisieren; kein
   Anlegen, kein Sweep).
-- `src/Panel/Api.php` — Backend-Handler: connection/collections/mapping +
-  `browse` (Liste mit Status-Badges) + `import` (Auswahl, admin-gated) + `sync`
-  (Refresh, admin-gated).
+- `src/Panel/Api.php` — Backend-Handler: connection + mapping + `browse` (Liste
+  mit Status-Badges; speist auch das Mapping-Collection-Dropdown im Panel) +
+  `import` (Auswahl, admin-gated) + `sync` (Refresh, admin-gated). Kein separater
+  `collections`-Endpoint mehr (eine Quelle: browse).
 - `panel/` — Vue-Quelle der Panel-View (kirbyup → `index.js`).
 
 ## Tests

@@ -12,13 +12,21 @@
 > `/api/v1/published/{channelId}/documents`. Das ist veraltet — der korrekte,
 > hier implementierte Kontrakt ist `/api/v1/documents?collectionId=…&format=markdown`.
 
-## Modell: Pull / Browse-Import
+## Modell: Kuration (Browse → Import), KEIN Spiegel
 
-Ein Folder-Share-Token authentifiziert **nur-lesende** GETs gegen Orimora; das
-Plugin **zieht** die veröffentlichten Dokumente einer Collection und legt pro Doc
-eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
-überschreibt Titel + Body der Pages, die das Plugin besitzt (erkannt an
-`orimoraid`). Pages ohne `orimoraid` werden nie angefasst.
+Ein Folder-Share-Token authentifiziert **nur-lesende** GETs gegen Orimora. Der
+Operator **browst** die veröffentlichten Dokumente (`Api::browse`) und **wählt
+gezielt** aus, welche als Kirby-Page importiert werden (`Api::import`). Es wird
+**nicht automatisch alles gespiegelt** und **nichts automatisch entlistet** —
+bewusste Entscheidung des Users (Modellwechsel ab 0.5.0, vorher Voll-Pull-Spiegel
+mit Orphan-Unlisting).
+
+**Orimora ist die Quelle der Wahrheit für Titel + Body** der Pages, die das Plugin
+besitzt (erkannt an `orimoraid`). „Refresh imported" / Cron / CLI (`SyncRunner`)
+ziehen die geteilten Docs neu und **aktualisieren nur bereits importierte Pages**
+in place — sie legen **keine** neuen an und ändern **keinen** Status. Pages ohne
+`orimoraid` werden nie angefasst. Ein in Orimora entferntes/entveröffentlichtes
+Doc lässt seine Page unverändert (kein Entlisten — der Operator entscheidet).
 
 ## Stack & Konventionen
 
@@ -51,19 +59,22 @@ eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
   schreiben dürfen. Panel-API-Routen sind durch Kirbys Auth geschützt; die
   Cron-Route durch timing-safe `hash_equals` gegen `orimora.sync.routeKey`.
 
-## Sync-Invarianten (nicht aufweichen)
+## Kurations-Invarianten (nicht aufweichen)
 
-- **Full-Pull pro Sync** (kein `updatedSince`-Cursor in v1). Grund: die
-  Orphan-Erkennung („im Pull nicht mehr gesehen → unlisted") ist nur bei einer
-  vollständigen Liste korrekt. Inkrementell ist v2 — dann braucht die
-  Orphan-Logik eine andere Quelle.
-- **Kein Orphan-Sweep bei Pull-Fehler.** Schlägt ein `documents()`-Aufruf fehl,
-  wird `pullFailed` gesetzt und der Sweep komplett übersprungen — sonst würde ein
-  transienter Netzwerkfehler **alle** importierten Pages auf unlisted setzen
-  (Datenverlust-nah). Diese Invariante in `SyncRunner` erhalten.
-- **Orphans werden unlisted, nicht gelöscht** — fail-safe, nichts geht verloren.
+- **Import = nur Ausgewähltes.** Neue Docs kommen ausschließlich über Browse →
+  Auswahl rein (`Api::import`). Kein automatischer Import neuer Docs.
+- **Refresh berührt nur eigene Pages.** `SyncRunner` (Sync now / Cron / CLI)
+  aktualisiert ausschließlich Pages mit `orimoraid`, **legt nie** welche an und
+  **entlistet nie**. Ein fehlgeschlagener Collection-Pull überspringt nur deren
+  Refresh — gefahrlos, weil ohne Sweep nichts auf unlisted gesetzt wird.
+- **Status gehört dem Operator.** `refresh` ändert den Page-Status nie; `import`
+  setzt ihn (aus dem Mapping) nur beim Erst-/Re-Import des ausgewählten Docs.
+- **Kein Orphan-Sweep mehr.** Bewusst entfernt mit dem Kurationsmodell — ein in
+  Orimora gelöschtes/entveröffentlichtes Doc lässt seine Page unangetastet.
 - **Idempotenz:** gleicher `orimoraupdated` wie beim letzten Pull → `unchanged`,
   kein Schreibvorgang.
+- **Listen-Pull ohne Markdown.** `documents($id, false)` für Browse (leichtgewichtig),
+  `documents($id, true)` für Import + Refresh (braucht den Body).
 
 ## Aufbau
 
@@ -78,15 +89,21 @@ eine Kirby-Page an. **Orimora ist die Quelle der Wahrheit** — ein Re-Sync
   pure + getestet.
 - `src/ImageImporter.php` — Bild-Sideload (download → Page-File → `(image: …)`-Rewrite);
   pure Helfer (`localImageSrcs`/`kirbyImageTag`/`filenameFor`) Kirby-frei getestet.
-- `src/PageUpserter.php` — Page anlegen/aktualisieren (Kern; Kirby-Runtime).
-- `src/SyncRunner.php` — Orchestrierung + Orphan-Sweep.
-- `src/Panel/Api.php` — Backend-Handler für Area + API-Routen.
+- `src/PageUpserter.php` — `upsert` (Import: anlegen/aktualisieren im Mapping-Parent,
+  Status setzen) + `refresh` (nur Update, kein Statuswechsel); `reimportState()` pure
+  + getestet (Browse-Badge). Kirby-Runtime für die Schreibpfade.
+- `src/SyncRunner.php` — Refresh-Orchestrierung (eigene Pages aktualisieren; kein
+  Anlegen, kein Sweep).
+- `src/Panel/Api.php` — Backend-Handler: connection/collections/mapping +
+  `browse` (Liste mit Status-Badges) + `import` (Auswahl, admin-gated) + `sync`
+  (Refresh, admin-gated).
 - `panel/` — Vue-Quelle der Panel-View (kirbyup → `index.js`).
 
 ## Tests
 
 Kirby-freie Unit-Tests (`tests/`, PHPUnit): Client-Response-Parsing,
-Mapping-Auflösung, `MappingStore::normalize`. Page-Upsert + Orphan-Sweep brauchen
+Mapping-Auflösung, `MappingStore::normalize`, `PageUpserter::reimportState`
+(Browse-Badge). Page-Upsert/Refresh + die Browse/Import-Orchestrierung brauchen
 eine Kirby-Laufzeit (Integrationstest in einer Kirby-Test-Suite, nicht hier). Neue
 sicherheits-/parsing-kritische Logik bekommt ebenfalls einen Test.
 

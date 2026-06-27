@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Orimora\Kirby\Panel;
 
+use Kirby\Cms\Page;
 use Kirby\Exception\PermissionException;
 use Orimora\Kirby\ConnectionStore;
 use Orimora\Kirby\MappingStore;
 use Orimora\Kirby\OrimoraClient;
 use Orimora\Kirby\OrimoraException;
+use Orimora\Kirby\PageUpserter;
+use Orimora\Kirby\SyncReport;
 use Orimora\Kirby\SyncRunner;
 
 /**
@@ -149,6 +152,155 @@ final class Api
 	}
 
 	/**
+	 * Browse the shared folder: every collection with its published documents and
+	 * a per-document state badge (`new` / `imported` / `newer`) so the operator
+	 * can curate what to import. Read-only — no admin gate.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function browse(): array
+	{
+		try {
+			$client      = OrimoraClient::fromConfig();
+			$collections = $client->collections();
+		} catch (OrimoraException $e) {
+			return ['ok' => false, 'error' => $e->getMessage(), 'collections' => []];
+		}
+
+		$owned = self::ownedByOrimoraId();
+		$out   = [];
+
+		foreach ($collections as $collection) {
+			$collectionId = (string) ($collection['id'] ?? '');
+			if ($collectionId === '') {
+				continue;
+			}
+
+			$entry = [
+				'id'        => $collectionId,
+				'name'      => (string) ($collection['name'] ?? ''),
+				'documents' => [],
+				'error'     => null,
+			];
+
+			try {
+				// List view: no markdown bodies (lighter); import requests them.
+				$docs = $client->documents($collectionId, false);
+			} catch (OrimoraException $e) {
+				$entry['error'] = $e->getMessage();
+				$out[]          = $entry;
+				continue;
+			}
+
+			foreach ($docs as $doc) {
+				$id = (string) ($doc['id'] ?? '');
+				if ($id === '') {
+					continue;
+				}
+				$updated = (string) ($doc['updatedAt'] ?? '');
+				$state   = isset($owned[$id])
+					? PageUpserter::reimportState((string) $owned[$id]->orimoraupdated()->value(), $updated)
+					: 'new';
+
+				$entry['documents'][] = [
+					'id'    => $id,
+					'title' => (string) ($doc['title'] ?? '(untitled)'),
+					'state' => $state,
+				];
+			}
+
+			$out[] = $entry;
+		}
+
+		return ['ok' => true, 'collections' => $out];
+	}
+
+	/**
+	 * Imports the selected documents of one collection as pages (curation, not a
+	 * mirror — only what is picked). Admin-only; runs the write as the `kirby`
+	 * user. Returns the import report.
+	 *
+	 * @param array<string,mixed> $input `{ collectionId: string, ids: string[] }`
+	 * @return array<string,mixed>
+	 */
+	public static function import(array $input): array
+	{
+		self::requireAdmin();
+
+		$collectionId = (string) ($input['collectionId'] ?? '');
+		$ids          = $input['ids'] ?? [];
+		$ids          = is_array($ids)
+			? array_values(array_filter(array_map('strval', $ids), static fn (string $v): bool => $v !== ''))
+			: [];
+
+		$report = new SyncReport();
+		if ($collectionId === '' || $ids === []) {
+			$report->error('Nothing selected to import.');
+			return ['ok' => false, 'report' => $report->toArray()];
+		}
+
+		return kirby()->impersonate('kirby', function () use ($collectionId, $ids, $report): array {
+			$mapping = (new MappingStore())->mapping();
+
+			try {
+				// Import needs the bodies → request markdown here.
+				$docs = OrimoraClient::fromConfig()->documents($collectionId, true);
+			} catch (OrimoraException $e) {
+				$report->error($e->getMessage());
+				return ['ok' => false, 'report' => $report->toArray()];
+			}
+
+			/** @var array<string,array<string,mixed>> $byId */
+			$byId = [];
+			foreach ($docs as $doc) {
+				$byId[(string) ($doc['id'] ?? '')] = $doc;
+			}
+
+			$upserter = new PageUpserter();
+			foreach ($ids as $id) {
+				if (!isset($byId[$id])) {
+					$report->error(sprintf('Document "%s" is not in the shared folder.', $id));
+					continue;
+				}
+				$target = $mapping->resolve($byId[$id]);
+				if ($target === null) {
+					$report->error(sprintf(
+						'No mapping for "%s" — add a rule for its collection or set a fallback.',
+						(string) ($byId[$id]['title'] ?? $id)
+					));
+					continue;
+				}
+				$upserter->upsert($byId[$id], $target, $report);
+			}
+
+			return ['ok' => $report->failed === 0, 'report' => $report->toArray()];
+		});
+	}
+
+	/**
+	 * Map of `orimoraid` → the page the plugin owns for it (drafts included).
+	 * Powers the browse state badges. Best-effort: a traversal hiccup yields an
+	 * empty map (everything then shows as `new`), never a Panel crash.
+	 *
+	 * @return array<string,Page>
+	 */
+	private static function ownedByOrimoraId(): array
+	{
+		$owned = [];
+		try {
+			foreach (kirby()->site()->index(true) as $page) {
+				$oid = $page->orimoraid()->value();
+				if ($oid !== null && $oid !== '') {
+					$owned[(string) $oid] = $page;
+				}
+			}
+		} catch (\Throwable $e) {
+			return [];
+		}
+		return $owned;
+	}
+
+	/**
 	 * @return array<string,mixed>
 	 */
 	public static function getMapping(): array
@@ -171,7 +323,8 @@ final class Api
 	}
 
 	/**
-	 * Runs a sync and returns the report.
+	 * Refreshes the pages the plugin already owns (re-pull title + body; no new
+	 * pages, no unlisting) and returns the report. Admin-only.
 	 *
 	 * @return array<string,mixed>
 	 */

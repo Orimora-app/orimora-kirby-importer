@@ -10,8 +10,16 @@ use Throwable;
 /**
  * Creates or updates the Kirby page for one Orimora document.
  *
- * Idempotency: each page stores the document's `orimoraid`; a re-pull updates
- * the SAME page, and a run whose `orimoraupdated` already matches is skipped.
+ * Two entry points, matching the curation model:
+ *  - {@see upsert()} — the IMPORT path (browse → import selected). Creates the
+ *    page under its mapped parent, or updates it if already imported there, and
+ *    applies the mapped status.
+ *  - {@see refresh()} — the REFRESH path ("Sync now" / cron / CLI). Updates a
+ *    page the plugin already owns, in place, WITHOUT touching its status — the
+ *    operator's curation (listed/unlisted/draft) is theirs to keep.
+ *
+ * Idempotency: each page stores the document's `orimoraid`; a re-pull updates the
+ * SAME page, and a run whose `orimoraupdated` already matches is skipped.
  *
  * Content is written through Kirby's Page API (`Page::create` / `$page->update`),
  * NOT by writing `.txt` files by hand. Kirby's content serializer escapes the
@@ -30,11 +38,13 @@ final class PageUpserter
 	}
 
 	/**
+	 * IMPORT: create the page under its mapped parent, or update it if already
+	 * imported there. Applies the mapped status.
+	 *
 	 * @param array<string,mixed> $doc                       a Pull-API document row
 	 * @param array{parent:string,template:string,status:string} $target
-	 * @return ?Page the touched page (for orphan tracking), or null on failure
 	 */
-	public function upsert(array $doc, array $target, SyncReport $report): ?Page
+	public function upsert(array $doc, array $target, SyncReport $report): void
 	{
 		$id    = (string) ($doc['id'] ?? '');
 		$title = trim((string) ($doc['title'] ?? ''));
@@ -42,62 +52,98 @@ final class PageUpserter
 
 		if ($id === '' || $title === '' || $slug === '') {
 			$report->error(sprintf('Skipped a document with missing id/title/slug (id "%s").', $id));
-			return null;
+			return;
 		}
 
 		$parent = page($target['parent']);
 		if ($parent === null) {
 			$report->error(sprintf('Parent page "%s" not found for "%s".', $target['parent'], $title));
-			return null;
+			return;
 		}
-
-		$content = [
-			'title'          => $title,
-			'text'           => (string) ($doc['markdownText'] ?? ''),
-			'date'           => (string) ($doc['publishedAt'] ?? ($doc['updatedAt'] ?? '')),
-			'orimoraid'      => $id,
-			'orimoraupdated' => (string) ($doc['updatedAt'] ?? ''),
-		];
 
 		try {
 			$existing = $parent->childrenAndDrafts()->filterBy('orimoraid', $id)->first();
 
 			if ($existing !== null) {
-				return $this->updateExisting($existing, $content, $target, $report);
+				$this->updateExisting($existing, $this->buildContent($doc), true, $target['status'], $report);
+				return;
 			}
 
-			return $this->createNew($parent, $slug, $id, $content, $target, $report);
+			$this->createNew($parent, $slug, $id, $this->buildContent($doc), $target, $report);
 		} catch (Throwable $e) {
 			// Never leak internals; identify the doc by title, not by token/URL.
 			$report->error(sprintf('"%s": %s', $title, $e->getMessage()));
-			return null;
 		}
 	}
 
 	/**
-	 * @param array<string,string> $content
-	 * @param array{parent:string,template:string,status:string} $target
+	 * REFRESH: update a page the plugin already owns, in place. Never creates and
+	 * never changes the page's status — only title + body (+ sideloaded images)
+	 * track Orimora.
+	 *
+	 * @param array<string,mixed> $doc a Pull-API document row
 	 */
-	private function updateExisting(Page $existing, array $content, array $target, SyncReport $report): Page
+	public function refresh(Page $page, array $doc, SyncReport $report): void
+	{
+		$title = trim((string) ($doc['title'] ?? ''));
+		try {
+			$this->updateExisting($page, $this->buildContent($doc), false, '', $report);
+		} catch (Throwable $e) {
+			$report->error(sprintf('"%s": %s', $title !== '' ? $title : (string) $page->id(), $e->getMessage()));
+		}
+	}
+
+	/**
+	 * The badge for an already-imported document in the browse list: `newer` when
+	 * Orimora has a newer revision than the imported page, else `imported`. Pure.
+	 */
+	public static function reimportState(string $storedUpdated, string $docUpdated): string
+	{
+		if ($docUpdated !== '' && $storedUpdated !== '' && $storedUpdated !== $docUpdated) {
+			return 'newer';
+		}
+
+		return 'imported';
+	}
+
+	/**
+	 * @param array<string,mixed> $doc
+	 * @return array<string,string>
+	 */
+	private function buildContent(array $doc): array
+	{
+		return [
+			'title'          => trim((string) ($doc['title'] ?? '')),
+			'text'           => (string) ($doc['markdownText'] ?? ''),
+			'date'           => (string) ($doc['publishedAt'] ?? ($doc['updatedAt'] ?? '')),
+			'orimoraid'      => (string) ($doc['id'] ?? ''),
+			'orimoraupdated' => (string) ($doc['updatedAt'] ?? ''),
+		];
+	}
+
+	/**
+	 * @param array<string,string> $content
+	 */
+	private function updateExisting(Page $existing, array $content, bool $applyStatus, string $status, SyncReport $report): void
 	{
 		if ($existing->orimoraupdated()->value() === $content['orimoraupdated'] && $content['orimoraupdated'] !== '') {
 			$report->unchanged++;
-			return $existing;
+			return;
 		}
 
 		$page = $existing->update($content);
 		$page = $this->withImages($page, $content['text']);
-		$this->applyStatus($page, $target['status']);
+		if ($applyStatus) {
+			$this->applyStatus($page, $status);
+		}
 		$report->updated++;
-
-		return $page;
 	}
 
 	/**
 	 * @param array<string,string> $content
 	 * @param array{parent:string,template:string,status:string} $target
 	 */
-	private function createNew(Page $parent, string $slug, string $id, array $content, array $target, SyncReport $report): Page
+	private function createNew(Page $parent, string $slug, string $id, array $content, array $target, SyncReport $report): void
 	{
 		// Two different documents can share a title (hence a slug) within one
 		// folder; dedup by appending a short id suffix so the create never
@@ -117,8 +163,6 @@ final class PageUpserter
 		$page = $this->withImages($page, $content['text']);
 		$this->applyStatus($page, $target['status']);
 		$report->created++;
-
-		return $page;
 	}
 
 	/**

@@ -15,3 +15,4 @@ require_once $src . 'Mapping.php';
 require_once $src . 'MappingStore.php';
 require_once $src . 'ConnectionStore.php';
 require_once $src . 'ImageImporter.php';
+require_once $src . 'PageUpserter.php';

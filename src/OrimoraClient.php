@@ -51,24 +51,26 @@ final class OrimoraClient
 	}
 
 	/**
-	 * Published documents of a collection, as Markdown (offset-paginated, all
-	 * pages). Pass `$updatedSince` (ISO 8601) for an incremental pull.
+	 * Published documents of a collection (offset-paginated, all pages).
+	 *
+	 * `$withMarkdown` controls whether each row carries its full `markdownText`
+	 * body. The browse/list view only needs id/title/updatedAt, so it omits the
+	 * (potentially large) bodies; the import + refresh steps request them.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	public function documents(string $collectionId, ?string $updatedSince = null): array
+	public function documents(string $collectionId, bool $withMarkdown = true): array
 	{
 		$docs   = [];
 		$offset = 0;
 		do {
 			$query = [
 				'collectionId' => $collectionId,
-				'format'       => 'markdown',
 				'limit'        => (string) self::PAGE,
 				'offset'       => (string) $offset,
 			];
-			if ($updatedSince !== null && $updatedSince !== '') {
-				$query['updatedSince'] = $updatedSince;
+			if ($withMarkdown) {
+				$query['format'] = 'markdown';
 			}
 
 			$decoded = $this->get('/api/v1/documents', $query);

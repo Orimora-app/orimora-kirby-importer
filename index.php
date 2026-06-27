@@ -25,9 +25,9 @@ load([
 ], __DIR__);
 
 Kirby::plugin('orimora/sync', [
-	// ── Connection lives in config, never in Panel-editable content ──────────
-	// The folder-share token is a secret; keep it out of content files (and out
-	// of backups/git). Set both in site/config/config.php (or via env there):
+	// ── Connection (config wins; otherwise Panel-editable, see ConnectionStore) ─
+	// The folder-share token is a secret. Set it in the Panel, or — for a hardened
+	// setup — in site/config/config.php (these take precedence over the Panel):
 	//   'orimora.sync.url'   => 'https://wiki.example.com',
 	//   'orimora.sync.token' => 'kb_…',
 	//   'orimora.sync.routeKey' => '<random>',  // enables the cron route
@@ -37,7 +37,7 @@ Kirby::plugin('orimora/sync', [
 		'routeKey' => '',
 	],
 
-	// ── Panel: status, mapping editor, "Sync now" ────────────────────────────
+	// ── Panel: connection, mapping, browse & import, refresh ──────────────────
 	'areas' => [
 		'orimora' => fn () => [
 			'label' => 'Orimora',
@@ -81,6 +81,16 @@ Kirby::plugin('orimora/sync', [
 				'action'  => fn () => Api::saveMapping(kirby()->request()->body()->toArray()),
 			],
 			[
+				'pattern' => 'orimora/browse',
+				'method'  => 'GET',
+				'action'  => fn () => Api::browse(),
+			],
+			[
+				'pattern' => 'orimora/import',
+				'method'  => 'POST',
+				'action'  => fn () => Api::import(kirby()->request()->body()->toArray()),
+			],
+			[
 				'pattern' => 'orimora/sync',
 				'method'  => 'POST',
 				'action'  => fn () => Api::sync(),
@@ -89,7 +99,8 @@ Kirby::plugin('orimora/sync', [
 	],
 
 	// ── Cron / webhook trigger: a secret-gated frontend route ────────────────
-	// Enabled only when `orimora.sync.routeKey` is set. Call from cron:
+	// REFRESHES the already-imported pages (no new imports, no unlisting — curation
+	// model). Enabled only when `orimora.sync.routeKey` is set. Call from cron:
 	//   curl -fsS "https://your-site/orimora/sync?key=<routeKey>"
 	'routes' => [
 		[
@@ -112,13 +123,12 @@ Kirby::plugin('orimora/sync', [
 	// ── Kirby CLI command (getkirby/cli): `kirby orimora:sync` ────────────────
 	'commands' => [
 		'orimora:sync' => [
-			'description' => 'Pull published Orimora documents into Kirby pages',
+			'description' => 'Refresh already-imported Orimora pages (no new imports, no unlisting)',
 			'args'        => [],
 			'command'     => function ($cli): void {
 				$report = (new SyncRunner())->run();
 				$cli->success(sprintf(
-					'Orimora sync: %d created, %d updated, %d unchanged, %d failed.',
-					$report->created,
+					'Orimora refresh: %d updated, %d unchanged, %d failed.',
 					$report->updated,
 					$report->unchanged,
 					$report->failed

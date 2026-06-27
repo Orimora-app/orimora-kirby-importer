@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Orimora\Kirby;
 
 /**
- * Orchestrates one sync: pull the shared folder(s) from Orimora, map each
- * published document to a Kirby parent/template/status, and create/update the
- * page. Orimora is the source of truth — a re-pull overwrites title + body of
- * the pages it owns (pages without an `orimoraid` are never touched).
+ * Refreshes the curated set: re-pull every shared collection and update the pages
+ * the plugin already owns (an `orimoraid` matches). This is the "Sync now" /
+ * cron / CLI action.
+ *
+ * Curation model (NOT a mirror): it never CREATES pages — new documents are
+ * brought in deliberately via browse → import (see {@see Panel\Api::import()}) —
+ * and it never unlists anything. A document removed/unpublished in Orimora simply
+ * stops being refreshed; its page stays exactly as the operator left it. Only
+ * title + body (+ sideloaded images) track Orimora; status is the operator's.
  *
  * Runs as the `kirby` user via {@see App::impersonate()} so it has write
  * permission from cron/CLI (no logged-in user) as well as from the Panel.
@@ -30,9 +35,6 @@ final class SyncRunner
 			return $report;
 		}
 
-		$mapping  = (new MappingStore())->mapping();
-		$upserter = new PageUpserter();
-
 		try {
 			$collections = $client->collections();
 		} catch (OrimoraException $e) {
@@ -40,11 +42,11 @@ final class SyncRunner
 			return $report;
 		}
 
-		// orimora id → true, per Kirby parent id (for the orphan sweep below).
-		/** @var array<string,array<string,true>> $seen */
-		$seen       = [];
-		$pullFailed = false;
-
+		// Pull the shared documents once, indexed by Orimora id. A failed pull of
+		// one collection just means its pages are not refreshed this run — safe,
+		// because we never unlist (curation, not mirror).
+		/** @var array<string,array<string,mixed>> $byId */
+		$byId = [];
 		foreach ($collections as $collection) {
 			$collectionId = (string) ($collection['id'] ?? '');
 			if ($collectionId === '') {
@@ -52,60 +54,28 @@ final class SyncRunner
 			}
 
 			try {
-				$docs = $client->documents($collectionId);
+				foreach ($client->documents($collectionId, true) as $doc) {
+					$id = (string) ($doc['id'] ?? '');
+					if ($id !== '') {
+						$byId[$id] = $doc;
+					}
+				}
 			} catch (OrimoraException $e) {
-				// A failed pull must NOT trigger the orphan sweep — otherwise a
-				// transient network error would unlist every imported page.
 				$report->error($e->getMessage());
-				$pullFailed = true;
-				continue;
-			}
-
-			foreach ($docs as $doc) {
-				$target = $mapping->resolve($doc);
-				if ($target === null) {
-					continue; // collection not mapped and no fallback → skip
-				}
-
-				$page = $upserter->upsert($doc, $target, $report);
-				if ($page !== null) {
-					$seen[$target['parent']][(string) ($doc['id'] ?? '')] = true;
-				}
 			}
 		}
 
-		if ($pullFailed === false) {
-			$this->sweepOrphans($seen, $report);
+		$upserter = new PageUpserter();
+
+		// Walk every page we own (drafts included) and refresh in place.
+		foreach (kirby()->site()->index(true) as $page) {
+			$oid = $page->orimoraid()->value();
+			if ($oid === null || $oid === '' || !isset($byId[$oid])) {
+				continue; // not ours, or its document is no longer shared
+			}
+			$upserter->refresh($page, $byId[$oid], $report);
 		}
 
 		return $report;
-	}
-
-	/**
-	 * Pages we own (have an `orimoraid`) under a touched parent that were NOT in
-	 * this run's pull are orphans — the document was unpublished or deleted in
-	 * Orimora. We set them to `unlisted` rather than delete, so nothing is lost.
-	 *
-	 * @param array<string,array<string,true>> $seen
-	 */
-	private function sweepOrphans(array $seen, SyncReport $report): void
-	{
-		foreach ($seen as $parentId => $seenIds) {
-			$parent = page($parentId);
-			if ($parent === null) {
-				continue;
-			}
-
-			foreach ($parent->childrenAndDrafts() as $child) {
-				$oid = $child->orimoraid()->value();
-				if ($oid === null || $oid === '' || isset($seenIds[$oid])) {
-					continue; // not ours, or still present in Orimora
-				}
-				if ($child->status() !== 'unlisted') {
-					$child->changeStatus('unlisted');
-					$report->orphaned++;
-				}
-			}
-		}
 	}
 }

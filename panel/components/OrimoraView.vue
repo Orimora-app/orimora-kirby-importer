@@ -10,7 +10,7 @@
 					:disabled="!status.configured || busy"
 					@click="runSync"
 				>
-					Sync now
+					Refresh imported
 				</k-button>
 			</template>
 		</k-header>
@@ -179,11 +179,75 @@
 			</k-button>
 		</section>
 
-		<!-- Last sync report -->
+		<!-- Browse & import: curate which published documents become pages -->
+		<section class="k-orimora-section">
+			<k-headline>
+				Browse &amp; import
+				<template #buttons>
+					<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadBrowse">
+						{{ browseLoaded ? "Reload documents" : "Load documents" }}
+					</k-button>
+				</template>
+			</k-headline>
+
+			<k-text class="k-orimora-help">
+				Pick the published documents to import as pages. Re-importing replaces a page's
+				title + body (Orimora owns them); status and other edits are kept. Nothing is
+				ever auto-removed — unselect-and-it-stays is curation, not a mirror.
+			</k-text>
+
+			<k-box v-if="browseLoaded && !browse.length" theme="empty" class="k-orimora-status">
+				<k-text>The token does not expose any shared documents.</k-text>
+			</k-box>
+
+			<div v-for="col in browse" :key="col.id" class="k-orimora-browse-collection">
+				<k-headline size="small">{{ col.name || col.id }}</k-headline>
+
+				<k-box v-if="col.error" theme="negative" class="k-orimora-status">
+					<k-text>{{ col.error }}</k-text>
+				</k-box>
+				<k-text v-else-if="!col.documents.length">No published documents here.</k-text>
+
+				<template v-else>
+					<table class="k-orimora-table">
+						<thead>
+							<tr>
+								<th class="k-orimora-check">
+									<input type="checkbox" :checked="allChecked(col)" @change="toggleAll(col, $event.target.checked)" />
+								</th>
+								<th>Title</th>
+								<th>State</th>
+							</tr>
+						</thead>
+						<tbody>
+							<tr v-for="doc in col.documents" :key="doc.id">
+								<td class="k-orimora-check"><input type="checkbox" v-model="doc.checked" /></td>
+								<td>{{ doc.title }}</td>
+								<td>
+									<span :class="'k-orimora-badge k-orimora-badge--' + doc.state">{{ badgeLabel(doc.state) }}</span>
+								</td>
+							</tr>
+						</tbody>
+					</table>
+					<k-button
+						icon="download"
+						variant="filled"
+						theme="positive"
+						size="sm"
+						:disabled="busy || !selectedIds(col).length"
+						@click="importCollection(col)"
+					>
+						Import selected ({{ selectedIds(col).length }})
+					</k-button>
+				</template>
+			</div>
+		</section>
+
+		<!-- Last import / refresh report -->
 		<k-box v-if="report" :theme="report.failed ? 'negative' : 'positive'" class="k-orimora-report">
 			<k-text>
 				Created {{ report.created }} · updated {{ report.updated }} · unchanged
-				{{ report.unchanged }} · orphaned {{ report.orphaned }} · failed {{ report.failed }}.
+				{{ report.unchanged }} · failed {{ report.failed }}.
 			</k-text>
 			<ul v-if="report.errors && report.errors.length">
 				<li v-for="(err, i) in report.errors" :key="i">{{ err }}</li>
@@ -209,6 +273,8 @@ export default {
 		return {
 			busy: false,
 			collections: [],
+			browse: [],
+			browseLoaded: false,
 			report: null,
 			// Connection (token is write-only — never prefilled).
 			url: this.baseUrl || "",
@@ -291,6 +357,62 @@ export default {
 				}
 			}
 		},
+		badgeLabel(state) {
+			if (state === "new") return "new";
+			if (state === "newer") return "newer version";
+			return "imported";
+		},
+		selectedIds(col) {
+			return col.documents.filter((d) => d.checked).map((d) => d.id);
+		},
+		allChecked(col) {
+			return col.documents.length > 0 && col.documents.every((d) => d.checked);
+		},
+		toggleAll(col, checked) {
+			col.documents.forEach((d) => {
+				d.checked = checked;
+			});
+		},
+		async loadBrowse() {
+			this.busy = true;
+			try {
+				const res = await this.$api.get("orimora/browse");
+				if (res.ok) {
+					this.browse = (res.collections || []).map((c) => ({
+						...c,
+						documents: (c.documents || []).map((d) => ({ ...d, checked: false })),
+					}));
+					this.browseLoaded = true;
+				} else {
+					this.$panel.notification.error(res.error || "Could not load documents.");
+				}
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
+		async importCollection(col) {
+			const ids = this.selectedIds(col);
+			if (!ids.length) return;
+			this.busy = true;
+			this.report = null;
+			try {
+				const res = await this.$api.post("orimora/import", { collectionId: col.id, ids });
+				this.report = res.report;
+				if (res.ok) {
+					this.$panel.notification.success("Import complete.");
+				} else {
+					this.$panel.notification.error("Import finished with errors — see the report.");
+				}
+				// Refresh the badges (new → imported) without losing the other selections.
+				await this.loadBrowse();
+			} catch (e) {
+				this.$panel.notification.error(e.message);
+			} finally {
+				this.busy = false;
+			}
+		},
 		async saveMapping() {
 			this.busy = true;
 			try {
@@ -312,9 +434,9 @@ export default {
 				const res = await this.$api.post("orimora/sync");
 				this.report = res.report;
 				if (res.ok) {
-					this.$panel.notification.success("Sync complete.");
+					this.$panel.notification.success("Refresh complete.");
 				} else {
-					this.$panel.notification.error("Sync finished with errors — see the report.");
+					this.$panel.notification.error("Refresh finished with errors — see the report.");
 				}
 			} catch (e) {
 				this.$panel.notification.error(e.message);
@@ -356,5 +478,28 @@ export default {
 }
 .k-orimora-fallback-title {
 	margin-top: var(--spacing-6);
+}
+.k-orimora-browse-collection {
+	margin-top: var(--spacing-6);
+}
+.k-orimora-check {
+	width: 2rem;
+	text-align: center;
+}
+.k-orimora-badge {
+	display: inline-block;
+	padding: 0 var(--spacing-2);
+	border-radius: var(--rounded);
+	font-size: var(--text-xs);
+	background: var(--color-light);
+	color: var(--color-text-dimmed);
+}
+.k-orimora-badge--new {
+	background: var(--color-green-200);
+	color: var(--color-green-900);
+}
+.k-orimora-badge--newer {
+	background: var(--color-orange-200);
+	color: var(--color-orange-900);
 }
 </style>

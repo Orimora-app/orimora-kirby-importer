@@ -1,16 +1,18 @@
 # Orimora Sync — Kirby plugin
 
 Import **published Orimora documents** into Kirby pages by **browsing a folder
-share and pulling** them over the read-only Pull-API. Orimora is the source of
-truth; the plugin maps each Orimora collection to a Kirby parent page + template
-and writes one page per published document. It builds on the Orimora Pull-API (see the docs site).
+share and picking** the ones you want, over the read-only Pull-API. Orimora is the
+source of truth for **title + body**; you map each collection to a Kirby parent
+page + template, then curate which documents become pages. It builds on the
+Orimora Pull-API (see the docs site).
 
-> **Status:** v0.4.0. Pull / browse-import model. Working core: read-only
-> Pull-API client (folder-share token), a **Panel area** (connection editor,
-> mapping editor with collection/parent/template **pickers**, "Sync now"), full-pull
-> sync with **orphan unlisting**, a **CLI command** and a
-> **cron route**, and **image sideload** (downloaded into the page + rewritten to
-> Kirby `(image: …)` tags). The page tree is flat (nesting is v2).
+> **Status:** v0.5.0. **Curation model** (browse → import selected — *not* a
+> full mirror). Working core: read-only Pull-API client (folder-share token), a
+> **Panel area** (connection editor, mapping editor with collection/parent/template
+> **pickers**, **browse & import** with per-doc state badges, "Refresh imported"),
+> a **CLI command** and a **cron route** that refresh already-imported pages, and
+> **image sideload** (downloaded into the page + rewritten to Kirby `(image: …)`
+> tags). Nothing is auto-imported or auto-unlisted. The page tree is flat (nesting is v2).
 
 ```
 Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown (Bearer kb_…)──▶ Kirby pages
@@ -33,16 +35,23 @@ Orimora (folder share) ──GET /api/v1/documents?collectionId&format=markdown 
       'orimora.sync.routeKey' => '…random…', // optional: enables the cron route
     ];
     ```
-3. Still in the Panel: load the shared collections, map each to a Kirby **parent
-   page + template + status**, and **Save mapping**. (The target parent pages and
-   templates must already exist in your Kirby site.)
-4. Hit **Sync now** — or run it headless (below). Each published document becomes
-   a page under its mapped parent. A re-sync overwrites title + body of the pages
-   it owns; documents removed/unpublished in Orimora are set to **unlisted**.
+3. Still in the Panel: map each collection to a Kirby **parent page + template +
+   status**, and **Save mapping**. (The target parent pages and templates must
+   already exist in your Kirby site.) The mapping decides *where* an imported
+   document lands.
+4. Under **Browse & import**, load the documents, tick the ones you want, and
+   **Import selected**. Each becomes a page under its mapped parent. A badge marks
+   each doc as *new*, *imported*, or *newer version* (Orimora has a newer revision).
+5. **Refresh imported** (or the headless run below) re-pulls **title + body** of the
+   pages you already imported — it never imports new documents and never unlists
+   anything. A document removed/unpublished in Orimora simply stops being refreshed;
+   its page stays exactly as you left it. Curation is yours, not a mirror.
 
-## Headless sync (cron)
+## Headless refresh (cron)
 
-Either the Kirby CLI command:
+Keeps already-imported pages up to date (title + body); it does **not** import new
+documents (that stays a deliberate browse-and-pick action). Either the Kirby CLI
+command:
 
 ```bash
 kirby orimora:sync
@@ -101,6 +110,5 @@ vendor/bin/phpunit       # pure unit tests: response parsing + mapping + normali
 ## Roadmap (v2)
 
 - **Tree hierarchy** — nest pages once the Pull-API exposes `parentDocumentId`.
-- **Incremental** — `updatedSince` cursor (today every sync is a full pull, which
-  keeps orphan detection correct).
-- **Panel-editable connection** — optional, with a clear "secret leaves config" warning.
+- **Incremental refresh** — `updatedSince` cursor so a refresh pulls only changed
+  documents (today a refresh re-pulls the full shared set each run).

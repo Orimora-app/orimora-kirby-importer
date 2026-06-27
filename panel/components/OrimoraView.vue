@@ -198,6 +198,32 @@
 			</div>
 		</section>
 
+		<!-- Mermaid help (optional frontend rendering) -->
+		<section class="k-orimora-section">
+			<k-headline>Mermaid diagrams (optional)</k-headline>
+			<k-text class="k-orimora-help">
+				Imported documents keep their <code>```mermaid</code> code blocks, and the plugin
+				already converts them to the markup mermaid renders. To actually draw the diagrams
+				on your site, do two one-time steps:
+			</k-text>
+			<ol class="k-orimora-steps">
+				<li>
+					Self-host the library — drop <code>mermaid.min.js</code> into your site's
+					<code>/assets/</code>:
+					<pre class="k-orimora-pre">curl -L https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js -o assets/mermaid.min.js</pre>
+				</li>
+				<li>
+					Include the snippet once, before <code>&lt;/body&gt;</code> in your template/layout:
+					<pre class="k-orimora-pre">&lt;?php snippet('orimora-mermaid') ?&gt;</pre>
+				</li>
+			</ol>
+			<k-text class="k-orimora-help">
+				The library only loads on pages that contain a diagram. To load it from somewhere
+				else, set the <code>orimora.sync.mermaidUrl</code> option in
+				<code>site/config/config.php</code>.
+			</k-text>
+		</section>
+
 		<!-- Last import / refresh report -->
 		<k-box v-if="report" :theme="report.failed ? 'negative' : 'positive'" class="k-orimora-report">
 			<k-text>
@@ -441,6 +467,25 @@ export default {
 }
 .k-orimora-cta {
 	margin-bottom: var(--spacing-6);
+}
+.k-orimora-steps {
+	margin: var(--spacing-2) 0 var(--spacing-3);
+	padding-left: var(--spacing-6);
+	line-height: 1.6;
+}
+.k-orimora-steps li {
+	list-style: decimal;
+	margin-bottom: var(--spacing-2);
+}
+.k-orimora-pre {
+	margin-top: var(--spacing-1);
+	padding: var(--spacing-2);
+	background: var(--color-light);
+	border-radius: var(--rounded);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	white-space: pre-wrap;
+	word-break: break-all;
 }
 .k-orimora-head {
 	display: flex;

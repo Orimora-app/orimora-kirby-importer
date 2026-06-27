@@ -94,6 +94,9 @@ Doc lässt seine Page unverändert (kein Entlisten — der Operator entscheidet)
   + getestet (Browse-Badge). Kirby-Runtime für die Schreibpfade.
 - `src/SyncRunner.php` — Refresh-Orchestrierung (eigene Pages aktualisieren; kein
   Anlegen, kein Sweep).
+- `src/Mermaid.php` — `rewrite()` (pure, getestet): Code-Fence → `.mermaid`-Markup
+  (`kirbytext:after`-Hook). `snippets/orimora-mermaid.php` + `assets/orimora-mermaid.js`
+  = opt-in Frontend-Rendering (selbst gehostete Library).
 - `src/Panel/Api.php` — Backend-Handler: connection + mapping + `browse` (Liste
   mit Status-Badges; speist auch das Mapping-Collection-Dropdown im Panel) +
   `import` (Auswahl, admin-gated) + `sync` (Refresh, admin-gated). Kein separater
@@ -116,5 +119,15 @@ Flacher Baum (keine Hierarchie) · eine Pull-Quelle · Full-Pull statt inkrement
 `/uploads/attachments/…`-Bilder eines Docs mit dem Folder-Share-Token vom Orimora-Host,
 legt sie als Page-File ab und schreibt den Body auf Kirby-`(image: …)`-Tags um (idempotent
 über das `orimorasrc`-File-Meta; SVG ausgeschlossen). Setzt den App-seitigen Attachment-
-Token-Zugriff voraus. Mermaid: ```mermaid-Fences bleiben als Code-Block im Body — ein
-Diagramm-Rendering ist Sache der Site-Templates (ein Plugin kann das Frontend nicht erzwingen).
+Token-Zugriff voraus.
+
+**Mermaid (Weg A, opt-in):** `src/Mermaid.php::rewrite` (pure, getestet) wandelt per
+`kirbytext:after`-Hook `<pre><code class="language-mermaid">` in `<pre class="mermaid">` —
+Entities bleiben escaped (Browser dekodiert via `textContent`, kein `<`-Breakout). Das
+Rendering ist bewusst **opt-in**: das Snippet `orimora-mermaid` (in `snippets/`, registriert)
+bindet den schlanken Loader `assets/orimora-mermaid.js` ein, der die Library NUR auf Seiten
+mit `.mermaid` lädt — Quelle = `orimora.sync.mermaidUrl`, Default `/assets/mermaid.min.js`
+(selbst gehostet; KEIN Bundle im Plugin, mermaid-UMD ist 3,4 MB; KEIN Inline-JS → CSP-fest).
+Es gibt KEIN fertiges Kirby-Mermaid-Plugin (Verzeichnis/GitHub/Mermaid-Ecosystem geprüft).
+WICHTIG Kirby-Panel-Vue: `k-headline` hat KEINEN `#buttons`-Slot (nur `k-header`) — Buttons
+sonst lautlos weg; daher Buttons in `<div class="k-orimora-head">` neben die Headline.

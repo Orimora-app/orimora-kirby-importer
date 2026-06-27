@@ -6,13 +6,14 @@ source of truth for **title + body**; you map each collection to a Kirby parent
 page + template, then curate which documents become pages. It builds on the
 Orimora Pull-API (see the docs site).
 
-> **Status:** v0.6.0. **Curation model** (browse → import selected — *not* a
+> **Status:** v0.7.0. **Curation model** (browse → import selected — *not* a
 > full mirror). Working core: read-only Pull-API client (folder-share token), a
 > **Panel area** (connection editor, a **per-collection mapping table** with
 > parent/template/status pickers, **browse & import** with per-doc state badges,
 > "Refresh imported"), a **CLI command** and a **cron route** that refresh
-> already-imported pages, and **image sideload** (downloaded into the page +
-> rewritten to Kirby `(image: …)` tags). Nothing is auto-imported or
+> already-imported pages, **image sideload** (downloaded into the page +
+> rewritten to Kirby `(image: …)` tags), and **optional mermaid rendering**
+> (markup hook + a self-hosted snippet). Nothing is auto-imported or
 > auto-unlisted. The page tree is flat (nesting is v2).
 
 ```
@@ -65,6 +66,26 @@ or the secret-gated route (set `orimora.sync.routeKey` first):
 curl -fsS "https://your-site.example/orimora/sync?key=<routeKey>"
 ```
 
+## Mermaid diagrams (optional)
+
+Imported documents keep their ` ```mermaid ` code blocks. The plugin rewrites them
+(via a `kirbytext:after` hook) into the `<pre class="mermaid">` markup the mermaid
+library renders. Two one-time steps turn them into actual diagrams:
+
+1. **Self-host the library** — drop `mermaid.min.js` into your site's `/assets/`:
+   ```bash
+   curl -L https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js -o assets/mermaid.min.js
+   ```
+2. **Include the snippet** once, before `</body>` in your layout/template:
+   ```php
+   <?php snippet('orimora-mermaid') ?>
+   ```
+
+The library is only fetched on pages that actually contain a diagram. To load it
+from elsewhere (a shared bundle, or a CDN if you must), set `orimora.sync.mermaidUrl`
+in `config.php`. Rendering is opt-in by design — the plugin never injects frontend
+JavaScript on its own.
+
 ## Install (from source)
 
 The plugin needs **no PHP dependencies** — Kirby provides everything (HTTP,
@@ -94,6 +115,10 @@ npm run build      # kirbyup → index.js
   inject foreign Kirby fields (the class of advisory GHSA-x5mr-p6v4-wp93).
 - The Panel API routes are guarded by Kirby (an authenticated Panel user); the
   cron route is guarded by a timing-safe key comparison.
+- **No injected frontend JavaScript.** The mermaid feature only rewrites *markup*
+  (`<pre class="mermaid">`); loading the library is opt-in via the snippet you add,
+  from a source you control (self-hosted by default) — CSP-friendly, no inline
+  `<script>`. The diagram source stays HTML-escaped through the rewrite.
 
 ## Source of truth (vs. the WordPress plugin)
 

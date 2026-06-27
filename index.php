@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Kirby\Cms\App as Kirby;
+use Orimora\Kirby\Mermaid;
 use Orimora\Kirby\OrimoraClient;
 use Orimora\Kirby\Panel\Api;
 use Orimora\Kirby\SyncRunner;
@@ -16,6 +17,7 @@ load([
 	'Orimora\\Kirby\\OrimoraException'   => 'src/OrimoraException.php',
 	'Orimora\\Kirby\\Mapping'            => 'src/Mapping.php',
 	'Orimora\\Kirby\\MappingStore'       => 'src/MappingStore.php',
+	'Orimora\\Kirby\\Mermaid'            => 'src/Mermaid.php',
 	'Orimora\\Kirby\\ConnectionStore'    => 'src/ConnectionStore.php',
 	'Orimora\\Kirby\\ImageImporter'      => 'src/ImageImporter.php',
 	'Orimora\\Kirby\\PageUpserter'       => 'src/PageUpserter.php',
@@ -32,9 +34,23 @@ Kirby::plugin('orimora/sync', [
 	//   'orimora.sync.token' => 'kb_…',
 	//   'orimora.sync.routeKey' => '<random>',  // enables the cron route
 	'options' => [
-		'url'      => '',
-		'token'    => '',
-		'routeKey' => '',
+		'url'        => '',
+		'token'      => '',
+		'routeKey'   => '',
+		// Where the `orimora-mermaid` snippet loads the mermaid library from.
+		// Empty → your site's /assets/mermaid.min.js (self-hosted default).
+		'mermaidUrl' => '',
+	],
+
+	// ── Frontend: turn imported ```mermaid blocks into render-ready markup ────
+	// The companion `orimora-mermaid` snippet (include before </body>) loads the
+	// library and renders them. Rendering is opt-in; this hook only adjusts markup.
+	'hooks' => [
+		'kirbytext:after' => fn (string $text): string => Mermaid::rewrite($text),
+	],
+
+	'snippets' => [
+		'orimora-mermaid' => __DIR__ . '/snippets/orimora-mermaid.php',
 	],
 
 	// ── Panel: connection, mapping, browse & import, refresh ──────────────────

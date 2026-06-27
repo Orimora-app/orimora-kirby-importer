@@ -13,6 +13,7 @@ require_once $src . 'OrimoraException.php';
 require_once $src . 'OrimoraClient.php';
 require_once $src . 'Mapping.php';
 require_once $src . 'MappingStore.php';
+require_once $src . 'Mermaid.php';
 require_once $src . 'ConnectionStore.php';
 require_once $src . 'ImageImporter.php';
 require_once $src . 'PageUpserter.php';

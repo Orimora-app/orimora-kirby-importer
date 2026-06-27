@@ -5,9 +5,10 @@ share and pulling** them over the read-only Pull-API. Orimora is the source of
 truth; the plugin maps each Orimora collection to a Kirby parent page + template
 and writes one page per published document. It builds on the Orimora Pull-API (see the docs site).
 
-> **Status:** v0.3.0. Pull / browse-import model. Working core: read-only
+> **Status:** v0.4.0. Pull / browse-import model. Working core: read-only
 > Pull-API client (folder-share token), a **Panel area** (connection editor,
-> mapping editor, "Sync now"), full-pull sync with **orphan unlisting**, a **CLI command** and a
+> mapping editor with collection/parent/template **pickers**, "Sync now"), full-pull
+> sync with **orphan unlisting**, a **CLI command** and a
 > **cron route**, and **image sideload** (downloaded into the page + rewritten to
 > Kirby `(image: …)` tags). The page tree is flat (nesting is v2).
 

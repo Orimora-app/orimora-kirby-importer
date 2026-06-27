@@ -68,7 +68,7 @@
 		<!-- Collections (helper: shows what the token can see) -->
 		<section class="k-orimora-section">
 			<k-headline>Shared collections</k-headline>
-			<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadCollections">
+			<k-button icon="search" size="sm" :disabled="!status.configured || busy" @click="loadCollections()">
 				Load from Orimora
 			</k-button>
 			<k-table
@@ -90,7 +90,7 @@
 			<table class="k-orimora-table">
 				<thead>
 					<tr>
-						<th>Orimora collection (slug or id)</th>
+						<th>Orimora collection</th>
 						<th>Kirby parent page</th>
 						<th>Template</th>
 						<th>Status</th>
@@ -99,9 +99,32 @@
 				</thead>
 				<tbody>
 					<tr v-for="(rule, i) in rules" :key="i">
-						<td><input v-model="rule.collection" placeholder="handbuch" /></td>
-						<td><input v-model="rule.parent" placeholder="docs" /></td>
-						<td><input v-model="rule.template" placeholder="default" /></td>
+						<td>
+							<select v-model="rule.collection">
+								<option value="">— collection —</option>
+								<option v-for="c in collections" :key="c.id" :value="c.id">{{ c.name }}</option>
+								<option v-if="rule.collection && !collectionInList(rule.collection)" :value="rule.collection">
+									{{ rule.collection }} (stored)
+								</option>
+							</select>
+						</td>
+						<td>
+							<select v-model="rule.parent">
+								<option value="">— parent —</option>
+								<option v-for="p in pages" :key="p.id" :value="p.id">{{ p.label }}</option>
+								<option v-if="rule.parent && !pageInList(rule.parent)" :value="rule.parent">
+									{{ rule.parent }} (missing)
+								</option>
+							</select>
+						</td>
+						<td>
+							<select v-model="rule.template">
+								<option v-for="t in templates" :key="t" :value="t">{{ t }}</option>
+								<option v-if="rule.template && !templates.includes(rule.template)" :value="rule.template">
+									{{ rule.template }}
+								</option>
+							</select>
+						</td>
 						<td>
 							<select v-model="rule.status">
 								<option value="listed">listed</option>
@@ -123,8 +146,23 @@
 			<table class="k-orimora-table">
 				<tbody>
 					<tr>
-						<td><input v-model="fallback.parent" placeholder="inbox (leave empty to skip)" /></td>
-						<td><input v-model="fallback.template" placeholder="default" /></td>
+						<td>
+							<select v-model="fallback.parent">
+								<option value="">— none (skip unmapped) —</option>
+								<option v-for="p in pages" :key="p.id" :value="p.id">{{ p.label }}</option>
+								<option v-if="fallback.parent && !pageInList(fallback.parent)" :value="fallback.parent">
+									{{ fallback.parent }} (missing)
+								</option>
+							</select>
+						</td>
+						<td>
+							<select v-model="fallback.template">
+								<option v-for="t in templates" :key="t" :value="t">{{ t }}</option>
+								<option v-if="fallback.template && !templates.includes(fallback.template)" :value="fallback.template">
+									{{ fallback.template }}
+								</option>
+							</select>
+						</td>
 						<td>
 							<select v-model="fallback.status">
 								<option value="listed">listed</option>
@@ -163,6 +201,8 @@ export default {
 		urlFromConfig: Boolean,
 		tokenFromConfig: Boolean,
 		mapping: { type: Object, default: () => ({ rules: [], fallback: null }) },
+		pages: { type: Array, default: () => [] },
+		templates: { type: Array, default: () => ["default"] },
 	},
 	data() {
 		const m = this.mapping || {};
@@ -190,6 +230,12 @@ export default {
 			return this.status.hasToken ? "•••••• (stored — leave blank to keep)" : "kb_…";
 		},
 	},
+	mounted() {
+		// Populate the collection dropdown on open (quietly — don't block or nag).
+		if (this.status.configured) {
+			this.loadCollections(true);
+		}
+	},
 	methods: {
 		async saveConnection() {
 			this.busy = true;
@@ -216,19 +262,33 @@ export default {
 		removeRule(i) {
 			this.rules.splice(i, 1);
 		},
-		async loadCollections() {
-			this.busy = true;
+		collectionInList(id) {
+			return this.collections.some((c) => c.id === id);
+		},
+		pageInList(id) {
+			return this.pages.some((p) => p.id === id);
+		},
+		// `silent` is used by the on-open auto-load: populate the collection
+		// dropdown without busy-blocking the UI or notifying on a transient error.
+		async loadCollections(silent = false) {
+			if (!silent) {
+				this.busy = true;
+			}
 			try {
 				const res = await this.$api.get("orimora/collections");
 				if (res.ok) {
 					this.collections = res.collections;
-				} else {
+				} else if (!silent) {
 					this.$panel.notification.error(res.error || "Could not load collections.");
 				}
 			} catch (e) {
-				this.$panel.notification.error(e.message);
+				if (!silent) {
+					this.$panel.notification.error(e.message);
+				}
 			} finally {
-				this.busy = false;
+				if (!silent) {
+					this.busy = false;
+				}
 			}
 		},
 		async saveMapping() {

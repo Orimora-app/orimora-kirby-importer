@@ -39,8 +39,56 @@ final class Api
 	{
 		return [
 			...self::connectionState(),
-			'mapping' => (new MappingStore())->load(),
+			'mapping'   => (new MappingStore())->load(),
+			'pages'     => self::pagesList(),
+			'templates' => self::templatesList(),
 		];
+	}
+
+	/**
+	 * All Kirby pages (id + indented label) for the mapping parent picker.
+	 * Defensive: a runtime hiccup yields an empty list rather than a Panel crash.
+	 *
+	 * @return array<int,array{id:string,label:string}>
+	 */
+	private static function pagesList(): array
+	{
+		$out = [];
+		try {
+			foreach (kirby()->site()->index() as $page) {
+				$id    = (string) $page->id();
+				$title = (string) $page->title()->value();
+				$out[] = [
+					'id'    => $id,
+					'label' => str_repeat('— ', substr_count($id, '/')) . ($title !== '' ? $title : $id),
+				];
+			}
+		} catch (\Throwable $e) {
+			return [];
+		}
+		return $out;
+	}
+
+	/**
+	 * Page template names for the mapping template picker — the page blueprints on
+	 * disk, plus `default`. Filesystem-based (no blueprint-API guesswork).
+	 *
+	 * @return array<int,string>
+	 */
+	private static function templatesList(): array
+	{
+		$set = ['default' => true];
+		try {
+			$dir = kirby()->root('blueprints') . '/pages';
+			foreach (glob($dir . '/*.yml') ?: [] as $file) {
+				$set[basename($file, '.yml')] = true;
+			}
+		} catch (\Throwable $e) {
+			// keep just 'default'
+		}
+		$list = array_keys($set);
+		sort($list);
+		return $list;
 	}
 
 	/**

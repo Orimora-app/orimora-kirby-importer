@@ -148,3 +148,11 @@ vendor/bin/phpunit       # pure unit tests: response parsing + mapping + normali
 - **Tree hierarchy** — nest pages once the Pull-API exposes `parentDocumentId`.
 - **Incremental refresh** — `updatedSince` cursor so a refresh pulls only changed
   documents (today a refresh re-pulls the full shared set each run).
+
+## Contributing
+
+Contributions are welcome. Please read the
+[contributing guide](https://github.com/Orimora-app/.github/blob/main/CONTRIBUTING.md)
+first: open an issue before larger changes, target the `dev` branch and sign off
+your commits (`git commit -s`). Security issues are reported privately, see the
+[security policy](https://github.com/Orimora-app/.github/blob/main/SECURITY.md).

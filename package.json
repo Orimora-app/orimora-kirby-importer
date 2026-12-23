@@ -10,5 +10,8 @@
 	"devDependencies": {
 		"kirbyup": "^3.4.1"
 	},
+	"overrides": {
+		"vite": "^6.4.6"
+	},
 	"license": "MIT"
 }

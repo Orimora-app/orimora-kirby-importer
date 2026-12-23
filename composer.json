@@ -8,7 +8,7 @@
 		"getkirby/composer-installer": "^1.2"
 	},
 	"require-dev": {
-		"phpunit/phpunit": "^10.5"
+		"phpunit/phpunit": "^13.5"
 	},
 	"autoload": {
 		"psr-4": {

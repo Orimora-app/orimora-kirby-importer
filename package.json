@@ -8,7 +8,7 @@
 		"build": "kirbyup panel/index.js"
 	},
 	"devDependencies": {
-		"kirbyup": "^3.4.1"
+		"kirbyup": "^4.0.0"
 	},
 	"license": "MIT"
 }

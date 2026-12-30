@@ -8,7 +8,7 @@
 		"build": "kirbyup panel/index.js"
 	},
 	"devDependencies": {
-		"kirbyup": "^4.0.0"
+		"kirbyup": "^4.0.1"
 	},
 	"overrides": {
 		"vite": "^6.4.6"
